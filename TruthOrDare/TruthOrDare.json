@@ -1,0 +1,21 @@
+{
+  "Author": "OOF Games",
+  "Name": "Truth or Dare",
+  "InternalName": "TruthOrDare",
+  "Punchline": "Run Truth or Dare rounds at your venue without tracking rolls by hand.",
+  "Description": "Opens a timed entry window, records one /random or /dice roll per player, then works out who asks and who answers. Highest roller sets the prompt, lowest takes it. Editable truth and dare lists feed !truth and !dare, plus jackpots, bonus prizes and settings profiles.",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "truth or dare",
+    "tod",
+    "venue",
+    "roll",
+    "random",
+    "party",
+    "games",
+    "prompts"
+  ],
+  "DalamudApiLevel": 15,
+  "Changelog": "- Beta release!",
+  "IconUrl": "https://raw.githubusercontent.com/OOFGamesss/OOFGamesPlugins/main/images/truthordare.png"
+}
