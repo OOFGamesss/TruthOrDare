@@ -7,6 +7,7 @@ using ECommons;
 using TruthOrDare.Actions;
 using TruthOrDare.Config;
 using TruthOrDare.Events;
+using TruthOrDare.IPC;
 using TruthOrDare.Services;
 using TruthOrDare.State;
 using TruthOrDare.UI;
@@ -40,6 +41,8 @@ public sealed class TruthOrDare : IDalamudPlugin
     private readonly RoundService roundService;
     private readonly ChatListener chatListener;
     private readonly MainWindow mainWindow;
+    private readonly GambaWhereRules gambaWhereRules;
+    private readonly GambaWhereWindowOpened gambaWhereWindowOpened;
 
     public TruthOrDare()
     {
@@ -80,6 +83,9 @@ public sealed class TruthOrDare : IDalamudPlugin
 
         mainWindow.Opened += chatListener.Enable;
         mainWindow.Closed += chatListener.Disable;
+
+        gambaWhereRules = new GambaWhereRules(PluginInterface, Framework, Log, configuration, mainWindow);
+        gambaWhereWindowOpened = new GambaWhereWindowOpened(PluginInterface, Log, mainWindow);
 
         windowSystem.AddWindow(mainWindow);
 
@@ -141,6 +147,9 @@ public sealed class TruthOrDare : IDalamudPlugin
 
         mainWindow.Opened -= chatListener.Enable;
         mainWindow.Closed -= chatListener.Disable;
+
+        gambaWhereWindowOpened.Dispose();
+        gambaWhereRules.Dispose();
 
         chatListener.Dispose();
         roundService.Dispose();

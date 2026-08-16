@@ -9,6 +9,7 @@ namespace TruthOrDare.Actions;
 public sealed class MessageQueue : IDisposable
 {
     private const double IntervalMilliseconds = 2000d;
+    public const double IntervalSeconds = IntervalMilliseconds / 1000d;
 
     private readonly Queue<string> pending = new();
     private readonly ChatSender sender;
@@ -53,7 +54,7 @@ public sealed class MessageQueue : IDisposable
         Paused = false;
     }
 
-    public double EstimatedDrainSeconds => pending.Count * (IntervalMilliseconds / 1000d);
+    public double EstimatedDrainSeconds => pending.Count * IntervalSeconds;
 
     private void OnFrameworkUpdate(IFramework _)
     {

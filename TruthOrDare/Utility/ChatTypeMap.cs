@@ -15,6 +15,7 @@ public static class ChatTypeMap
         [XivChatType.Shout] = ChatChannelType.Shout,
         [XivChatType.Party] = ChatChannelType.Party,
         [XivChatType.CrossParty] = ChatChannelType.Party,
+        [XivChatType.Alliance] = ChatChannelType.Alliance,
         [XivChatType.FreeCompany] = ChatChannelType.FreeCompany,
         [XivChatType.Ls1] = ChatChannelType.Linkshell1,
         [XivChatType.Ls2] = ChatChannelType.Linkshell2,

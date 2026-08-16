@@ -36,6 +36,7 @@ public enum ChatChannelType
     CrossWorldLinkshell7,
     CrossWorldLinkshell8,
     Echo,
+    Alliance,
 }
 
 public enum PromptKind

@@ -14,6 +14,7 @@ public class RoundSnapshot
     public RoundPhase Phase { get; set; } = RoundPhase.Idle;
 
     public bool WarningPosted { get; set; }
+    public bool ClosingCountdownPosted { get; set; }
     public bool ClosingQueued { get; set; }
 
     public List<RecordedRoll> Rolls { get; set; } = new();

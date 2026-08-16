@@ -16,6 +16,6 @@
     "prompts"
   ],
   "DalamudApiLevel": 15,
-  "Changelog": "- Beta release!",
+  "Changelog": "- You can now share game info live on gamba where!\n- Added Alliance chat to the chat channels settings.\n- Fixed a bug where rolls were not being counted during the final countdown.",
   "IconUrl": "https://raw.githubusercontent.com/OOFGamesss/OOFGamesPlugins/main/images/truthordare.png"
 }

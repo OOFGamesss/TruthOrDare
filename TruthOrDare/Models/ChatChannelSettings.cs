@@ -49,6 +49,7 @@ public class ChatChannelSettings
         [ChatChannelType.Yell] = "/y",
         [ChatChannelType.Shout] = "/sh",
         [ChatChannelType.Party] = "/p",
+        [ChatChannelType.Alliance] = "/a",
         [ChatChannelType.FreeCompany] = "/fc",
         [ChatChannelType.Linkshell1] = "/l1",
         [ChatChannelType.Linkshell2] = "/l2",

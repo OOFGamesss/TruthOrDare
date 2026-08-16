@@ -60,11 +60,16 @@ public sealed class AnnouncementService
     public void PostEntryWarning() =>
         Post(Channels.CountdownChannel, Templates.EntryWarning);
 
+    private IEnumerable<string> ClosingCountdownLines =>
+        new[] { Templates.ClosingCountdown1, Templates.ClosingCountdown2, Templates.ClosingCountdown3 }
+            .Where(line => !string.IsNullOrWhiteSpace(line));
+
+    public double ClosingCountdownSeconds => ClosingCountdownLines.Count() * MessageQueue.IntervalSeconds;
+
     public void PostClosing()
     {
-        Post(Channels.CountdownChannel, Templates.ClosingCountdown1);
-        Post(Channels.CountdownChannel, Templates.ClosingCountdown2);
-        Post(Channels.CountdownChannel, Templates.ClosingCountdown3);
+        foreach (var line in ClosingCountdownLines)
+            Post(Channels.CountdownChannel, line);
     }
 
     public void PostRollsClosed() =>

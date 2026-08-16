@@ -18,6 +18,7 @@ public sealed class RoundState
     private RoundPhase phase = RoundPhase.Idle;
     private DateTime? entryClosesAt;
     private bool warningPosted;
+    private bool closingCountdownPosted;
     private bool closingQueued;
     private RoundResult? result;
     private string lastPrompt = "";
@@ -40,6 +41,12 @@ public sealed class RoundState
     {
         get => warningPosted;
         set => Set(ref warningPosted, value);
+    }
+
+    public bool ClosingCountdownPosted
+    {
+        get => closingCountdownPosted;
+        set => Set(ref closingCountdownPosted, value);
     }
 
     public bool ClosingQueued
@@ -109,6 +116,7 @@ public sealed class RoundState
     {
         Phase = phase,
         WarningPosted = warningPosted,
+        ClosingCountdownPosted = closingCountdownPosted,
         ClosingQueued = closingQueued,
         Rolls = RollsByArrival(),
         Joined = joined.ToList(),
@@ -129,6 +137,7 @@ public sealed class RoundState
         snapshot.Result?.NormaliseLookups();
 
         warningPosted = snapshot.WarningPosted;
+        closingCountdownPosted = snapshot.ClosingCountdownPosted;
         closingQueued = snapshot.ClosingQueued;
         result = snapshot.Result;
         lastPrompt = snapshot.LastPrompt;
@@ -147,6 +156,7 @@ public sealed class RoundState
         phase = RoundPhase.Idle;
         entryClosesAt = null;
         warningPosted = false;
+        closingCountdownPosted = false;
         closingQueued = false;
         result = null;
         lastPrompt = "";

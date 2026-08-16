@@ -311,8 +311,24 @@ public sealed class RoundService : IDisposable
                 announcements.PostEntryWarning();
         }
 
+        if (!state.ClosingCountdownPosted && remaining <= ClosingCountdownLead())
+        {
+            state.ClosingCountdownPosted = true;
+            if (Settings.AutoPostResults)
+                announcements.PostClosing();
+        }
+
         if (remaining <= 0d)
             BeginClosing();
+    }
+
+    private double ClosingCountdownLead()
+    {
+        var countdown = announcements.ClosingCountdownSeconds;
+        if (countdown <= 0d)
+            return 0d;
+
+        return Math.Min(countdown + queue.EstimatedDrainSeconds, Math.Max(1, Settings.EntryWindowSeconds));
     }
 
     private void BeginClosing()
@@ -321,10 +337,7 @@ public sealed class RoundService : IDisposable
         state.EntryClosesAt = null;
 
         if (Settings.AutoPostResults)
-        {
-            announcements.PostClosing();
             announcements.PostRollsClosed();
-        }
 
         state.ClosingQueued = true;
     }
@@ -367,6 +380,7 @@ public sealed class RoundService : IDisposable
     {
         state.Phase = RoundPhase.Collecting;
         state.WarningPosted = false;
+        state.ClosingCountdownPosted = false;
         state.EntryClosesAt = DateTime.Now.AddSeconds(Math.Max(1, Settings.EntryWindowSeconds));
 
         chatGui.Print($"[ToD] Entry is open for {Settings.EntryWindowSeconds} seconds.");
