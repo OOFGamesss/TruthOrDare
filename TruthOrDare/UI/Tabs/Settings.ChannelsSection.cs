@@ -1,3 +1,4 @@
+using System;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
@@ -22,21 +23,33 @@ public sealed partial class SettingsTab
 
     private void DrawPosting()
     {
-        var rules = Settings.AutoPostRules;
-        if (SettingsControls.Toggle("Announce the rules and countdown", ref rules,
-                "When off, entry opens immediately and nothing is posted to the room."))
-        {
-            Settings.AutoPostRules = rules;
-            config.Save();
-        }
+        PostingToggle("Announce the rules",
+            "The rules block posted as a round opens.\n" +
+            "When off, nothing is posted before entry.",
+            () => Settings.AutoPostRules, value => Settings.AutoPostRules = value);
 
-        var results = Settings.AutoPostResults;
-        if (SettingsControls.Toggle("Announce the result", ref results,
-                "When off, use the Copy Result button on the round panel instead."))
-        {
-            Settings.AutoPostResults = results;
-            config.Save();
-        }
+        PostingToggle("Announce the opening countdown",
+            "Posts 3, 2, 1, Go before entry opens.\n" +
+            "When off, rolls are read the moment the round starts.",
+            () => Settings.AutoPostCountdown, value => Settings.AutoPostCountdown = value);
+
+        PostingToggle("Announce the closing countdown",
+            "Posts 3, 2, 1 as the entry window runs out.",
+            () => Settings.AutoPostClosingCountdown, value => Settings.AutoPostClosingCountdown = value);
+
+        PostingToggle("Announce the result",
+            "When off, use the Copy Result button on the round panel instead.",
+            () => Settings.AutoPostResults, value => Settings.AutoPostResults = value);
+    }
+
+    private void PostingToggle(string label, string tooltip, Func<bool> get, Action<bool> set)
+    {
+        var value = get();
+        if (!SettingsControls.Toggle(label, ref value, tooltip))
+            return;
+
+        set(value);
+        config.Save();
     }
 
     private void DrawOutputChannels()
@@ -113,7 +126,7 @@ public sealed partial class SettingsTab
         ImGui.TextDisabled("Chat triggers are switched off under Settings, Game.");
     }
 
-    private static bool Set(System.Action apply)
+    private static bool Set(Action apply)
     {
         apply();
         return true;

@@ -81,14 +81,22 @@ public sealed class RoundService : IDisposable
         queue.Clear();
 
         if (Settings.AutoPostRules)
-        {
-            state.Phase = RoundPhase.Announcing;
             announcements.PostRules();
-            chatGui.Print("[ToD] Round starting, posting the rules.");
+
+        BeginEntry();
+    }
+
+    private void BeginEntry()
+    {
+        if (!Settings.AutoPostCountdown)
+        {
+            OpenEntryWindow();
             return;
         }
 
-        OpenEntryWindow();
+        state.Phase = RoundPhase.Announcing;
+        announcements.PostCountdown();
+        chatGui.Print("[ToD] Round starting, counting down.");
     }
 
     public void Stop()
@@ -171,7 +179,7 @@ public sealed class RoundService : IDisposable
         chatGui.Print(state.Phase switch
         {
             RoundPhase.Idle => "[ToD] No round is running.",
-            RoundPhase.Announcing => "[ToD] Posting the rules, entry opens shortly.",
+            RoundPhase.Announcing => "[ToD] Counting down, entry opens shortly.",
             RoundPhase.Collecting => $"[ToD] Entry open, {state.SecondsRemaining:F0}s left, {state.PlayerCount} rolled.",
             RoundPhase.Closing => $"[ToD] Entry closed, working out the result from {state.PlayerCount} rolls.",
             RoundPhase.Resolved => $"[ToD] Last round: {DescribeResult()}",
@@ -307,15 +315,13 @@ public sealed class RoundService : IDisposable
         if (!state.WarningPosted && Settings.EnableEntryWarning && remaining <= Settings.WarningAtSeconds)
         {
             state.WarningPosted = true;
-            if (Settings.AutoPostResults || Settings.AutoPostRules)
-                announcements.PostEntryWarning();
+            announcements.PostEntryWarning();
         }
 
-        if (!state.ClosingCountdownPosted && remaining <= ClosingCountdownLead())
+        if (!state.ClosingCountdownPosted && Settings.AutoPostClosingCountdown && remaining <= ClosingCountdownLead())
         {
             state.ClosingCountdownPosted = true;
-            if (Settings.AutoPostResults)
-                announcements.PostClosing();
+            announcements.PostClosing();
         }
 
         if (remaining <= 0d)

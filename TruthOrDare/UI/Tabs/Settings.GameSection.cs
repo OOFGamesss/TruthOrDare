@@ -60,12 +60,16 @@ public sealed partial class SettingsTab
             config.Save();
         }
 
-        var delay = Settings.RulesCountdownDelay;
-        if (SettingsControls.IntField("Pause after rules, seconds", ref delay, 0, 60,
-                "Adds a gap between the rules and the countdown so the room has time to read."))
+        using (ImRaii.Disabled(!Settings.AutoPostCountdown))
         {
-            Settings.RulesCountdownDelay = delay;
-            config.Save();
+            var delay = Settings.RulesCountdownDelay;
+            if (SettingsControls.IntField("Pause after rules, seconds", ref delay, 0, 60,
+                    "Adds a gap between the rules and the countdown so the room has time to read.\n" +
+                    "Needs the opening countdown, under Settings, Channels."))
+            {
+                Settings.RulesCountdownDelay = delay;
+                config.Save();
+            }
         }
     }
 

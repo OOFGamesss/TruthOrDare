@@ -28,6 +28,8 @@ public class GameSettings
     public bool EnableDiceDetection { get; set; } = true;
 
     public bool AutoPostRules { get; set; } = true;
+    public bool AutoPostCountdown { get; set; } = true;
+    public bool AutoPostClosingCountdown { get; set; } = true;
     public bool AutoPostResults { get; set; } = true;
     public bool AutoPostPrompts { get; set; } = true;
     public string CustomMessage { get; set; } = "";

@@ -49,10 +49,26 @@ public sealed class AnnouncementService
 
         Post(rules, Templates.RulesLine5);
 
-        for (var i = 0; i < Math.Max(0, Settings.RulesCountdownDelay / 2); i++)
-            Post(rules, "...");
+        PostRulesPause();
+    }
 
-        PostCountdown();
+    private void PostRulesPause()
+    {
+        if (!Settings.AutoPostCountdown)
+            return;
+
+        for (var i = 0; i < Math.Max(0, Settings.RulesCountdownDelay / 2); i++)
+            Post(Channels.RulesChannel, "...");
+    }
+
+    public void PostCountdown()
+    {
+        var countdown = Channels.CountdownChannel;
+
+        Post(countdown, Templates.CountdownStart);
+        Post(countdown, Templates.CountdownMiddle);
+        Post(countdown, Templates.CountdownEnd);
+        Post(countdown, Templates.CountdownGo);
     }
 
     public string GoMessage => Compose(Channels.CountdownChannel, Templates.CountdownGo);
@@ -123,16 +139,6 @@ public sealed class AnnouncementService
                     : Templates.MultipleWinnersResult;
 
         return Compose(Channels.ResultsChannel, template, ContextFor(result));
-    }
-
-    private void PostCountdown()
-    {
-        var countdown = Channels.CountdownChannel;
-
-        Post(countdown, Templates.CountdownStart);
-        Post(countdown, Templates.CountdownMiddle);
-        Post(countdown, Templates.CountdownEnd);
-        Post(countdown, Templates.CountdownGo);
     }
 
     private void PostJackpot(RoundResult result) =>

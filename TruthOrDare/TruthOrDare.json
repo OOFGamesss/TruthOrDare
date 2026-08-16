@@ -16,6 +16,6 @@
     "prompts"
   ],
   "DalamudApiLevel": 15,
-  "Changelog": "- You can now share game info live on gamba where!\n- Added Alliance chat to the chat channels settings.\n- Fixed a bug where rolls were not being counted during the final countdown.",
+  "Changelog": "- Decoupled the announce rules and countdown buttons.\n- When opening countdown is toggled off, rolls are recorded as soon as the round starts.",
   "IconUrl": "https://raw.githubusercontent.com/OOFGamesss/OOFGamesPlugins/main/images/truthordare.png"
 }
