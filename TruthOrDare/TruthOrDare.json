@@ -16,6 +16,6 @@
     "prompts"
   ],
   "DalamudApiLevel": 15,
-  "Changelog": "- Decoupled the announce rules and countdown buttons.\n- When opening countdown is toggled off, rolls are recorded as soon as the round starts.",
+  "Changelog": "- Truth or Dare 1.0 Release!\n- Run Truth or Dare rounds at your venue without tracking rolls by hand.",
   "IconUrl": "https://raw.githubusercontent.com/OOFGamesss/OOFGamesPlugins/main/images/truthordare.png"
 }
