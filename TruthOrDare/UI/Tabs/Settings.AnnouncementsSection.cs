@@ -1,11 +1,9 @@
 using System;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
-using Dalamud.Interface.Utility.Raii;
+using PluginUI.Components;
+using PluginUI.Layout;
 using TruthOrDare.Models;
-using TruthOrDare.UI.Components;
-using TruthOrDare.Utility;
 
 namespace TruthOrDare.UI.Tabs;
 
@@ -13,136 +11,119 @@ namespace TruthOrDare.UI.Tabs;
 
 public sealed partial class SettingsTab
 {
+    private const int LongestTemplate = 512;
+
     public void DrawAnnouncementsSection()
     {
-        ImGuiHelpers.ScaledDummy(4f);
+        DrawPlaceholders();
+        DrawRulesTemplates();
+        DrawCountdownTemplates();
+        DrawResultTemplates();
+        DrawPromptTemplates();
+        DrawResetTemplates();
+    }
 
-        card.Draw("##PlaceholderCard", "Placeholders", Primary, Secondary, DrawPlaceholders);
-        card.Draw("##RulesTemplates", "Rules", Primary, Secondary, DrawRulesTemplates);
-        card.Draw("##CountdownTemplates", "Countdown and Warnings", Primary, Secondary, DrawCountdownTemplates);
-        card.Draw("##ResultTemplates", "Results", Primary, Secondary, DrawResultTemplates);
-        card.Draw("##PromptTemplates", "Prompts", Primary, Secondary, DrawPromptTemplates);
-        card.Draw("##ResetTemplates", "Reset", Primary, Secondary, DrawResetTemplates);
+    private static void DrawPlaceholders()
+    {
+        using var card = UiCard.Begin("placeholders", CardStyle.Panel, "Placeholders", "Click any placeholder to copy it, then paste it into a template below.");
+        if (!card.Success)
+            return;
+
+        using var list = UiList.Begin();
+        foreach (var (token, description) in AnnouncementTemplates.PlaceholderDescriptions)
+        {
+            if (UiKeyRow.DrawButton(token, token, description, "Copies this placeholder"))
+                ImGui.SetClipboardText(token);
+        }
     }
 
     private void DrawRulesTemplates()
     {
-        var t = Settings.Announcements;
+        using var card = UiCard.Begin("rules", CardStyle.Panel, "Rules");
+        if (!card.Success)
+            return;
 
-        Template("Rules line 1", () => t.RulesLine1, v => t.RulesLine1 = v);
-        Template("Rules line 2", () => t.RulesLine2, v => t.RulesLine2 = v);
-        Template("Rules line 3", () => t.RulesLine3, v => t.RulesLine3 = v);
-        CustomRulesLine();
-        Template("Rules line 5", () => t.RulesLine5, v => t.RulesLine5 = v);
-        Template("Join instruction", () => t.JoinInstruction, v => t.JoinInstruction = v);
-        Template("Forfeit rules line", () => t.StripRulesLine, v => t.StripRulesLine = v);
+        var t = Settings.Announcements;
+        DrawTemplate("Rules line 1", t.RulesLine1, value => t.RulesLine1 = value);
+        DrawTemplate("Rules line 2", t.RulesLine2, value => t.RulesLine2 = value);
+        DrawTemplate("Rules line 3", t.RulesLine3, value => t.RulesLine3 = value);
+        DrawTemplate("Your own rules line", Settings.CustomMessage, value => Settings.CustomMessage = value,
+            "Free text posted with the rules, for a Discord link or house rules. Leave it empty to skip the line entirely.");
+        DrawTemplate("Rules line 5", t.RulesLine5, value => t.RulesLine5 = value);
+        DrawTemplate("Join instruction", t.JoinInstruction, value => t.JoinInstruction = value);
+        DrawTemplate("Forfeit rules line", t.StripRulesLine, value => t.StripRulesLine = value);
     }
 
     private void DrawCountdownTemplates()
     {
-        var t = Settings.Announcements;
+        using var card = UiCard.Begin("countdown", CardStyle.Panel, "Countdown and Warnings");
+        if (!card.Success)
+            return;
 
-        Template("Countdown 3", () => t.CountdownStart, v => t.CountdownStart = v);
-        Template("Countdown 2", () => t.CountdownMiddle, v => t.CountdownMiddle = v);
-        Template("Countdown 1", () => t.CountdownEnd, v => t.CountdownEnd = v);
-        Template("Go", () => t.CountdownGo, v => t.CountdownGo = v);
-        Template("Entry warning", () => t.EntryWarning, v => t.EntryWarning = v);
-        Template("Closing 3", () => t.ClosingCountdown1, v => t.ClosingCountdown1 = v);
-        Template("Closing 2", () => t.ClosingCountdown2, v => t.ClosingCountdown2 = v);
-        Template("Closing 1", () => t.ClosingCountdown3, v => t.ClosingCountdown3 = v);
-        Template("Rolls closed", () => t.RollsClosed, v => t.RollsClosed = v);
+        var t = Settings.Announcements;
+        DrawTemplate("Countdown 3", t.CountdownStart, value => t.CountdownStart = value);
+        DrawTemplate("Countdown 2", t.CountdownMiddle, value => t.CountdownMiddle = value);
+        DrawTemplate("Countdown 1", t.CountdownEnd, value => t.CountdownEnd = value);
+        DrawTemplate("Go", t.CountdownGo, value => t.CountdownGo = value);
+        DrawTemplate("Entry warning", t.EntryWarning, value => t.EntryWarning = value);
+        DrawTemplate("Closing 3", t.ClosingCountdown1, value => t.ClosingCountdown1 = value);
+        DrawTemplate("Closing 2", t.ClosingCountdown2, value => t.ClosingCountdown2 = value);
+        DrawTemplate("Closing 1", t.ClosingCountdown3, value => t.ClosingCountdown3 = value);
+        DrawTemplate("Rolls closed", t.RollsClosed, value => t.RollsClosed = value);
     }
 
     private void DrawResultTemplates()
     {
-        var t = Settings.Announcements;
+        using var card = UiCard.Begin("results", CardStyle.Panel, "Results");
+        if (!card.Success)
+            return;
 
-        Template("Highest asks lowest", () => t.HighestAsksLowestResult, v => t.HighestAsksLowestResult = v);
-        Template("One pick", () => t.SingleWinnerResult, v => t.SingleWinnerResult = v);
-        Template("Several picks", () => t.MultipleWinnersResult, v => t.MultipleWinnersResult = v);
-        Template("Per-pick line", () => t.WinnerSpecificResult, v => t.WinnerSpecificResult = v);
-        Template("Passed pick", () => t.PassedWinnerResult, v => t.PassedWinnerResult = v);
-        Template("Jackpot", () => t.JackpotWinnerResult, v => t.JackpotWinnerResult = v);
-        Template("Bonus prizes", () => t.BonusPrizeResult, v => t.BonusPrizeResult = v);
-        Template("Auto-skip blast", () => t.AutoSkipBlastResult, v => t.AutoSkipBlastResult = v);
-        Template("Too few rolls", () => t.NotEnoughRolls, v => t.NotEnoughRolls = v);
+        var t = Settings.Announcements;
+        DrawTemplate("Highest asks lowest", t.HighestAsksLowestResult, value => t.HighestAsksLowestResult = value);
+        DrawTemplate("One pick", t.SingleWinnerResult, value => t.SingleWinnerResult = value);
+        DrawTemplate("Several picks", t.MultipleWinnersResult, value => t.MultipleWinnersResult = value);
+        DrawTemplate("Per-pick line", t.WinnerSpecificResult, value => t.WinnerSpecificResult = value);
+        DrawTemplate("Passed pick", t.PassedWinnerResult, value => t.PassedWinnerResult = value);
+        DrawTemplate("Jackpot", t.JackpotWinnerResult, value => t.JackpotWinnerResult = value);
+        DrawTemplate("Bonus prizes", t.BonusPrizeResult, value => t.BonusPrizeResult = value);
+        DrawTemplate("Auto-skip blast", t.AutoSkipBlastResult, value => t.AutoSkipBlastResult = value);
+        DrawTemplate("Too few rolls", t.NotEnoughRolls, value => t.NotEnoughRolls = value);
     }
 
     private void DrawPromptTemplates()
     {
-        var t = Settings.Announcements;
-
-        Template("Truth", () => t.TruthPrompt, v => t.TruthPrompt = v);
-        Template("Dare", () => t.DarePrompt, v => t.DarePrompt = v);
-    }
-
-    private void DrawPlaceholders()
-    {
-        ImGui.TextWrapped("Click any placeholder to copy it, then paste it into a template above.");
-        ImGuiHelpers.ScaledDummy(4f);
-
-        using var table = ImRaii.Table("##Placeholders", 2, ImGuiTableFlags.RowBg);
-        if (!table.Success)
+        using var card = UiCard.Begin("prompts", CardStyle.Panel, "Prompts");
+        if (!card.Success)
             return;
 
-        ImGui.TableSetupColumn("Placeholder", ImGuiTableColumnFlags.WidthFixed, 200f * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Meaning", ImGuiTableColumnFlags.WidthStretch);
-
-        foreach (var (token, description) in AnnouncementTemplates.PlaceholderDescriptions)
-        {
-            ImGui.TableNextRow();
-
-            ImGui.TableNextColumn();
-            if (ImGui.Selectable(token))
-                ImGui.SetClipboardText(token);
-
-            ImGui.TableNextColumn();
-            ImGui.TextWrapped(description);
-        }
+        var t = Settings.Announcements;
+        DrawTemplate("Truth", t.TruthPrompt, value => t.TruthPrompt = value);
+        DrawTemplate("Dare", t.DarePrompt, value => t.DarePrompt = value);
     }
 
     private void DrawResetTemplates()
     {
-        ImGui.TextWrapped("Puts every line above back to the wording the plugin ships with. Nothing else changes.");
-        ImGuiHelpers.ScaledDummy(4f);
-
-        if (UIHelper.DestructiveButton(FontAwesomeIcon.Undo, "Reset All Announcements", "##ResetAnnouncements",
-                "Replaces every line above with the wording the plugin ships with."))
-        {
-            Settings.Announcements = new AnnouncementTemplates();
-            config.Save();
-        }
-    }
-
-    private void CustomRulesLine()
-    {
-        ImGui.TextColored(ThemeColours.AccentTextMuted(Secondary), "Your own rules line");
-
-        var value = Settings.CustomMessage;
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-
-        if (ImGui.InputText("##template_CustomMessage", ref value, 512))
-        {
-            Settings.CustomMessage = value;
-            config.Save();
-        }
-
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Free text posted with the rules, for a Discord link or house rules.\n" +
-                             "Leave it empty to skip the line entirely.");
-    }
-
-    private void Template(string label, Func<string> get, Action<string> set)
-    {
-        ImGui.TextColored(ThemeColours.AccentTextMuted(Secondary), label);
-
-        var value = get();
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-
-        if (!ImGui.InputText($"##template_{label}", ref value, 512))
+        using var card = UiCard.Begin("reset", CardStyle.Panel, "Reset");
+        if (!card.Success)
             return;
 
-        set(value);
+        UiText.Draw("Puts every line above back to the wording the plugin ships with. Nothing else changes.");
+
+        const string tooltip = "Replaces every line above with the wording the plugin ships with.";
+        if (!UiGuardedButton.Draw("resetAll", FontAwesomeIcon.Undo, "Reset All Announcements", tooltip))
+            return;
+
+        Settings.Announcements = new AnnouncementTemplates();
+        config.Save();
+    }
+
+    private void DrawTemplate(string label, string current, Action<string> apply, string tooltip = "")
+    {
+        var value = current;
+        if (!UiTextField.DrawInline(label, label, ref value, LongestTemplate, tooltip))
+            return;
+
+        apply(value);
         config.Save();
     }
 }

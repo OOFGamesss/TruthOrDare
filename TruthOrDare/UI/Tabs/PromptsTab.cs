@@ -1,15 +1,15 @@
-using System;
+using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using PluginUI.Components;
+using PluginUI.Fonts;
+using PluginUI.Layout;
+using PluginUI.Theme;
 using TruthOrDare.Config;
 using TruthOrDare.Models;
 using TruthOrDare.Services;
-using TruthOrDare.UI.Components;
-using TruthOrDare.Utility;
 
 namespace TruthOrDare.UI.Tabs;
 
@@ -17,13 +17,22 @@ namespace TruthOrDare.UI.Tabs;
 
 public sealed class PromptsTab
 {
+    private const int MostRepeatsAvoided = 200;
+    private const int LongestPrompt = 512;
+    private const int RowsBeforeScrolling = 6;
+    private const float ListHeight = 380f;
+    private const float AddRowStackWidth = 300f;
+
+    private static readonly PromptRating[] PoolRatings = [PromptRating.Tame, PromptRating.Spicy, PromptRating.Both];
+    private static readonly PromptRating[] PromptRatings = [PromptRating.Tame, PromptRating.Spicy];
+
     private readonly Configuration config;
     private readonly PromptService prompts;
-    private readonly ThemedCard card = new();
 
     private string newTruth = "";
     private string newDare = "";
-    private PromptRating newRating = PromptRating.Tame;
+    private PromptRating newTruthRating = PromptRating.Tame;
+    private PromptRating newDareRating = PromptRating.Tame;
 
     private string editingId = "";
     private string editingText = "";
@@ -34,196 +43,209 @@ public sealed class PromptsTab
         this.prompts = prompts;
     }
 
-    private Vector4 Primary => config.PrimaryColour;
-    private Vector4 Secondary => config.SecondaryColour;
-
     public void Draw()
     {
-        ImGuiHelpers.ScaledDummy(4f);
+        DrawSettings();
 
-        card.Draw("##PromptSettingsCard", "Prompt Settings", Primary, Secondary, DrawSettings);
-        card.Draw("##TruthCard", "Truths", Primary, Secondary, () => DrawList(PromptKind.Truth, ref newTruth));
-        card.Draw("##DareCard", "Dares", Primary, Secondary, () => DrawList(PromptKind.Dare, ref newDare));
+        using var columns = UiColumns.Begin("prompts", [1f, 1f]);
+        DrawList(PromptKind.Truth, "Truths", ref newTruth, ref newTruthRating);
+        columns.Next();
+        DrawList(PromptKind.Dare, "Dares", ref newDare, ref newDareRating);
     }
 
     private void DrawSettings()
     {
+        using var card = UiCard.Begin("settings", CardStyle.Panel, "Prompt Settings");
+        if (!card.Success)
+            return;
+
+        DrawDrawingRules();
+        DrawAutoPost();
+        DrawBulkActions();
+    }
+
+    private void DrawDrawingRules()
+    {
+        const string ratingTooltip =
+            "Which pool !truth and !dare draw from. Both mixes the tame and spicy lists together.";
+        const string repeatTooltip =
+            "How many recently drawn prompts are held back before they can come up again.";
+
+        using var columns = UiColumns.Begin("drawingRules", [1f, 1f]);
         var rating = config.Settings.PromptRating;
-        if (SettingsControls.EnumCombo("Rating drawn from", ref rating, RatingLabel,
-                "Which pool !truth and !dare draw from. Both mixes the tame and spicy lists together."))
+        if (DrawRatingCombo("pool", "Rating drawn from", PoolRatings, ref rating, ratingTooltip))
         {
             config.Settings.PromptRating = rating;
             config.Save();
         }
 
+        columns.Next();
         var noRepeat = config.Settings.PromptNoRepeatCount;
-        if (SettingsControls.IntField("Avoid repeating the last", ref noRepeat, 0, 200,
-                "How many recently drawn prompts are held back before they can come up again."))
+        if (UiNumberField.Draw("noRepeat", "Avoid repeating the last", ref noRepeat, 0, MostRepeatsAvoided, repeatTooltip))
         {
             config.Settings.PromptNoRepeatCount = noRepeat;
             config.Save();
         }
+    }
 
+    private void DrawAutoPost()
+    {
+        const string tooltip = "When off, a drawn prompt is only shown in this window.";
         var autoPost = config.Settings.AutoPostPrompts;
-        if (SettingsControls.Toggle("Post drawn prompts to chat", ref autoPost,
-                "When off, a drawn prompt is only shown in this window."))
-        {
-            config.Settings.AutoPostPrompts = autoPost;
-            config.Save();
-        }
+        if (!UiCheckbox.Draw("autoPost", "Post drawn prompts to chat", ref autoPost, tooltip))
+            return;
 
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawBulkActions();
+        config.Settings.AutoPostPrompts = autoPost;
+        config.Save();
     }
 
     private void DrawBulkActions()
     {
-        using (ImRaii.Disabled(prompts.SuppressedCount == 0))
-        {
-            if (UIHelper.IconTextButton(FontAwesomeIcon.Undo, $"Restore {prompts.SuppressedCount} Hidden", "##RestoreDefaults"))
-                prompts.RestoreDefaults();
-        }
-
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip("Brings back every shipped prompt you have hidden. Your own prompts are untouched.");
-
-        ImGui.SameLine();
-
-        using (ImRaii.Disabled(config.CustomPrompts.Count == 0))
-        {
-            if (UIHelper.DestructiveButton(FontAwesomeIcon.TrashAlt, $"Delete {config.CustomPrompts.Count} Custom", "##ClearCustom",
-                    "Deletes every prompt you have added. The shipped list is untouched."))
-                prompts.ClearCustom();
-        }
+        using var columns = UiColumns.Begin("bulkActions", [0f, 0f], 0f);
+        DrawRestoreButton();
+        columns.Next();
+        DrawClearButton();
     }
 
-    private void DrawList(PromptKind kind, ref string draft)
+    private void DrawRestoreButton()
     {
-        DrawAddRow(kind, ref draft);
-        ImGuiHelpers.ScaledDummy(4f);
+        const string tooltip = "Brings back every shipped prompt you have hidden. Your own prompts are untouched.";
+        var label = $"Restore {prompts.SuppressedCount} Hidden";
 
-        var entries = prompts.All().Where(p => p.Kind == kind).ToList();
+        using var disabled = ImRaii.Disabled(prompts.SuppressedCount == 0);
+        if (UiButton.Draw("restore", FontAwesomeIcon.Undo, label, Variant.Secondary, tooltip: tooltip))
+            prompts.RestoreDefaults();
+    }
+
+    private void DrawClearButton()
+    {
+        const string tooltip = "Deletes every prompt you have added. The shipped list is untouched.";
+        var label = $"Delete {config.CustomPrompts.Count} Custom";
+
+        using var disabled = ImRaii.Disabled(config.CustomPrompts.Count == 0);
+        if (UiGuardedButton.Draw("clear", FontAwesomeIcon.TrashAlt, label, tooltip))
+            prompts.ClearCustom();
+    }
+
+    private void DrawList(PromptKind kind, string title, ref string draft, ref PromptRating rating)
+    {
+        var entries = prompts.All().Where(prompt => prompt.Kind == kind).ToList();
+        var count = entries.Count == 1 ? "1 prompt" : $"{entries.Count} prompts";
+
+        using var card = UiCard.Begin(title, CardStyle.Panel, title, "", count, stretch: true);
+        if (!card.Success)
+            return;
+
+        DrawAddRow(kind, ref draft, ref rating);
+        DrawEntries(entries);
+
+        if (entries.Count > RowsBeforeScrolling)
+            UiText.Draw($"Scroll to browse all {entries.Count} {title.ToLowerInvariant()}.", Tone.Muted, TextSize.Small);
+    }
+
+    private void DrawAddRow(PromptKind kind, ref string draft, ref PromptRating rating)
+    {
+        var name = kind.ToString().ToLowerInvariant();
+
+        using var columns = UiColumns.Begin("add", [5f, 2f, 0f], AddRowStackWidth);
+        UiTextField.Draw("draft", "", ref draft, LongestPrompt, $"Add a new {name}");
+
+        columns.Next();
+        DrawRatingCombo("rating", "", PromptRatings, ref rating, $"The rating your new {name} is saved with.");
+
+        columns.Next();
+        var canAdd = !string.IsNullOrWhiteSpace(draft);
+        using var disabled = ImRaii.Disabled(!canAdd);
+        if (!UiButton.Draw("add", FontAwesomeIcon.Plus, "Add", Variant.Positive))
+            return;
+
+        prompts.Add(kind, rating, draft);
+        draft = "";
+    }
+
+    private void DrawEntries(List<PromptEntry> entries)
+    {
+        using var list = UiScrollArea.Begin("list", ListHeight);
+        if (!list.Success)
+            return;
+
         if (entries.Count == 0)
-        {
-            ImGui.TextUnformatted("This list is empty.");
-            return;
-        }
-
-        var height = Math.Min(260f, entries.Count * 26f + 12f) * ImGuiHelpers.GlobalScale;
-
-        using var scroll = ImRaii.Child($"##list_{kind}", new Vector2(0f, height), false);
-        if (!scroll.Success)
-            return;
+            UiText.Draw("This list is empty.", Tone.Muted);
 
         foreach (var entry in entries)
-            DrawRow(entry);
+            DrawEntry(entry);
     }
 
-    private void DrawAddRow(PromptKind kind, ref string draft)
+    private void DrawEntry(PromptEntry entry)
     {
-        var buttonSize = UIHelper.CalcButtonSize(FontAwesomeIcon.Plus, "Add");
-        var ratingWidth = 90f * ImGuiHelpers.GlobalScale;
-        var spacing = ImGui.GetStyle().ItemSpacing.X;
-
-        var available = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(Math.Min(
-            available - buttonSize.X - ratingWidth - spacing * 2f,
-            SettingsControls.TextWidth(available)));
-        ImGui.InputTextWithHint($"##new_{kind}", $"Add a new {kind.ToString().ToLowerInvariant()}", ref draft, 512);
-
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(ratingWidth);
-
-        using (var combo = ImRaii.Combo($"##rating_{kind}", RatingLabel(newRating)))
-        {
-            if (combo.Success)
-            {
-                foreach (var option in new[] { PromptRating.Tame, PromptRating.Spicy })
-                {
-                    if (ImGui.Selectable(RatingLabel(option), option == newRating))
-                        newRating = option;
-                }
-            }
-        }
-
-        ImGui.SameLine();
-
-        var canAdd = !string.IsNullOrWhiteSpace(draft);
-        using (ImRaii.Disabled(!canAdd))
-        using (UIHelper.PushGreenButtonColours())
-        {
-            if (UIHelper.IconTextButton(FontAwesomeIcon.Plus, "Add", buttonSize, $"##add_{kind}") && canAdd)
-            {
-                prompts.Add(kind, newRating, draft);
-                draft = "";
-            }
-        }
-    }
-
-    private void DrawRow(PromptEntry entry)
-    {
-        using var id = ImRaii.PushId(entry.Id);
-
         if (editingId == entry.Id)
         {
             DrawEditRow(entry);
             return;
         }
 
-        var buttons = ImGui.GetFrameHeight() * 2f + ImGui.GetStyle().ItemSpacing.X;
+        var isSpicy = entry.Rating == PromptRating.Spicy;
+        var removeTooltip = entry.IsDefault ? "Hides this shipped prompt" : "Deletes this prompt";
 
-        ImGui.TextColored(RatingColour(entry.Rating), entry.Rating == PromptRating.Spicy ? "S" : "T");
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(entry.Rating == PromptRating.Spicy ? "Spicy" : "Tame");
+        using var row = UiRow.Begin(entry.Id);
+        row.Letter(isSpicy ? "S" : "T", isSpicy ? Tone.Error : Tone.Strong, RatingLabel(entry.Rating));
 
-        ImGui.SameLine();
+        var action = row.StackedActions("manage", FontAwesomeIcon.Pen, "Edits this prompt", FontAwesomeIcon.Times, removeTooltip);
+        if (row.Action("copy", FontAwesomeIcon.Copy, "Copies this prompt"))
+            ImGui.SetClipboardText(entry.Text);
 
-        using (ImRaii.TextWrapPos(ImGui.GetContentRegionAvail().X - buttons))
-            ImGui.TextWrapped(entry.Text);
+        row.Text(entry.Text, Tone.Primary);
 
-        ImGui.SameLine(ImGui.GetContentRegionMax().X - buttons);
+        if (action == RowAction.Top)
+            BeginEdit(entry);
 
-        if (UIHelper.IconTextButton(FontAwesomeIcon.Pen, "", "##edit"))
-        {
-            editingId = entry.Id;
-            editingText = entry.Text;
-        }
-
-        ImGui.SameLine();
-
-        if (UIHelper.IconTextButton(FontAwesomeIcon.Times, "", "##delete"))
+        if (action == RowAction.Bottom)
             prompts.Remove(entry);
+    }
 
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(entry.IsDefault ? "Hides this shipped prompt" : "Deletes this prompt");
+    private void BeginEdit(PromptEntry entry)
+    {
+        editingId = entry.Id;
+        editingText = entry.Text;
     }
 
     private void DrawEditRow(PromptEntry entry)
     {
-        var buttons = ImGui.GetFrameHeight() * 2f + ImGui.GetStyle().ItemSpacing.X;
+        using var id = ImRaii.PushId(entry.Id);
+        using var columns = UiColumns.Begin("edit", [1f, 0f, 0f], 0f);
+        UiTextField.Draw("text", "", ref editingText, LongestPrompt);
 
-        var available = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(Math.Min(available - buttons, SettingsControls.TextWidth(available)));
-        ImGui.InputText("##editText", ref editingText, 512);
-
-        ImGui.SameLine();
-
-        if (UIHelper.IconTextButton(FontAwesomeIcon.Check, "", "##saveEdit"))
+        columns.Next();
+        if (UiIconButton.Draw("save", FontAwesomeIcon.Check, "Saves your changes", Variant.Positive))
         {
             prompts.Update(entry, editingText, entry.Rating);
             editingId = "";
         }
 
-        ImGui.SameLine();
-
-        if (UIHelper.IconTextButton(FontAwesomeIcon.Undo, "", "##cancelEdit"))
+        columns.Next();
+        if (UiIconButton.Draw("cancel", FontAwesomeIcon.Undo, "Keeps the prompt as it was"))
             editingId = "";
     }
 
-    private Vector4 RatingColour(PromptRating rating) =>
-        rating == PromptRating.Spicy
-            ? new Vector4(0.95f, 0.45f, 0.45f, 1f)
-            : ThemeColours.AccentTextMuted(Secondary);
+    private static bool DrawRatingCombo(string id, string label, PromptRating[] options, ref PromptRating rating, string tooltip)
+    {
+        var hasChanged = false;
+
+        using var combo = UiCombo.Begin(id, label, RatingLabel(rating), ComboStyle.Filled, tooltip);
+        if (!combo.Success)
+            return false;
+
+        foreach (var option in options)
+        {
+            if (!combo.Option(RatingLabel(option), option == rating))
+                continue;
+
+            rating = option;
+            hasChanged = true;
+        }
+
+        return hasChanged;
+    }
 
     private static string RatingLabel(PromptRating rating) => rating switch
     {

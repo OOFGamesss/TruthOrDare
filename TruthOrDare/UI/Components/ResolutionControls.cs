@@ -1,8 +1,9 @@
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
+using System;
 using Dalamud.Interface.Utility.Raii;
+using PluginUI.Components;
 using TruthOrDare.Config;
 using TruthOrDare.Models;
+using TruthOrDare.Utility;
 
 namespace TruthOrDare.UI.Components;
 
@@ -10,63 +11,56 @@ namespace TruthOrDare.UI.Components;
 
 internal static class ResolutionControls
 {
-    internal static void Draw(Configuration config)
+    private const int MostPlayersPicked = 8;
+
+    internal static void DrawMode(Configuration config, ComboStyle style)
     {
         var settings = config.Settings;
+        var current = WinnerModes.Label(settings.WinnerMode);
+        const string tooltip = "How the plugin decides who is involved once the rolls are in.";
 
-        var mode = settings.WinnerMode;
-        if (SettingsControls.EnumCombo("Resolution mode", ref mode, Label,
-                "How the plugin decides who is involved once the rolls are in.", 240f))
+        using var combo = UiCombo.Begin("mode", "Resolution mode", current, style, tooltip);
+        if (!combo.Success)
+            return;
+
+        foreach (var mode in Enum.GetValues<WinnerSelectionMode>())
         {
+            var isSelected = mode == settings.WinnerMode;
+            if (!combo.Option(WinnerModes.Label(mode), isSelected))
+                continue;
+
             settings.WinnerMode = mode;
-            config.Save();
-        }
-
-        ImGui.TextWrapped(Description(settings.WinnerMode));
-        ImGuiHelpers.ScaledDummy(4f);
-
-        var pairMode = settings.WinnerMode is WinnerSelectionMode.HighestAsksLowest or WinnerSelectionMode.HighestAndLowest;
-
-        using (ImRaii.Disabled(pairMode))
-        {
-            var count = settings.NumberOfWinners;
-            if (SettingsControls.IntField("Players picked", ref count, 1, 8,
-                    pairMode ? "Fixed at two in this mode." : "How many players the round picks."))
-            {
-                settings.NumberOfWinners = count;
-                config.Save();
-            }
-        }
-
-        var preventRepeat = settings.PreventRepeatWinners;
-        if (SettingsControls.Toggle("Nobody picked two rounds running", ref preventRepeat,
-                "Players picked last round are passed over, unless that would leave nobody."))
-        {
-            settings.PreventRepeatWinners = preventRepeat;
             config.Save();
         }
     }
 
-    internal static string Label(WinnerSelectionMode mode) => mode switch
+    internal static void DrawPlayersPicked(Configuration config, bool useStepper)
     {
-        WinnerSelectionMode.HighestAsksLowest => "Highest asks lowest",
-        WinnerSelectionMode.TopHighest => "Highest roller",
-        WinnerSelectionMode.HighestAndLowest => "Highest and lowest",
-        WinnerSelectionMode.BottomLowest => "Lowest roller",
-        WinnerSelectionMode.Middle => "Middle roller",
-        WinnerSelectionMode.Random => "Random player",
-        _ => mode.ToString(),
-    };
+        var settings = config.Settings;
+        var picksPair = WinnerModes.PicksPair(settings.WinnerMode);
+        var count = picksPair ? WinnerModes.PairCount : settings.NumberOfWinners;
+        var tooltip = picksPair ? "Fixed at two in this mode." : "How many players the round picks.";
 
-    internal static string Description(WinnerSelectionMode mode) => mode switch
+        using var disabled = ImRaii.Disabled(picksPair);
+        var hasChanged = useStepper
+            ? UiStepper.Draw("picked", "Players picked", ref count, 1, MostPlayersPicked, tooltip)
+            : UiNumberField.Draw("picked", "Players picked", ref count, 1, MostPlayersPicked, tooltip);
+
+        if (!hasChanged)
+            return;
+
+        settings.NumberOfWinners = count;
+        config.Save();
+    }
+
+    internal static void DrawPreventRepeat(Configuration config)
     {
-        WinnerSelectionMode.HighestAsksLowest =>
-            "The standard game. The highest roller sets a truth or a dare, and the lowest roller takes it.",
-        WinnerSelectionMode.TopHighest => "The highest rollers are picked.",
-        WinnerSelectionMode.HighestAndLowest => "Both ends of the board are picked.",
-        WinnerSelectionMode.BottomLowest => "The lowest rollers are picked.",
-        WinnerSelectionMode.Middle => "Whoever lands nearest the middle of the board is picked.",
-        WinnerSelectionMode.Random => "Rolls decide entry only. The pick itself is random.",
-        _ => "",
-    };
+        var preventRepeat = config.Settings.PreventRepeatWinners;
+        const string tooltip = "Players picked last round are passed over, unless that would leave nobody.";
+        if (!UiCheckbox.Draw("repeat", "Prevent player to be picked twice in a row", ref preventRepeat, tooltip))
+            return;
+
+        config.Settings.PreventRepeatWinners = preventRepeat;
+        config.Save();
+    }
 }

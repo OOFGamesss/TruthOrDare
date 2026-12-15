@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using Dalamud.Configuration;
 using Dalamud.Plugin;
 using TruthOrDare.Models;
@@ -32,11 +31,7 @@ public class Configuration : IPluginConfiguration
 
     public RoundSnapshot? SavedRound { get; set; }
 
-    public static readonly Vector4 DefaultPrimaryColour = new(0.24f, 0.455f, 0.996f, 1f);
-    public static readonly Vector4 DefaultSecondaryColour = new(1f, 0.33f, 0.37f, 1f);
-
-    public Vector4 PrimaryColour { get; set; } = DefaultPrimaryColour;
-    public Vector4 SecondaryColour { get; set; } = DefaultSecondaryColour;
+    public Dictionary<string, string> ThemeOverrides { get; set; } = new();
 
     [NonSerialized]
     private IDalamudPluginInterface? pluginInterface;
@@ -59,6 +54,7 @@ public class Configuration : IPluginConfiguration
         SuppressedDefaultPromptIds ??= new List<string>();
         SavedProfiles ??= new List<GameProfile>();
         LastWinners ??= new List<string>();
+        ThemeOverrides ??= new Dictionary<string, string>();
 
         Settings.ChatChannels ??= new ChatChannelSettings();
     }

@@ -1,5 +1,8 @@
 {
   "Author": "OOF Games",
+  "Contributors": [
+    "Aestus"
+  ],
   "Name": "Truth or Dare",
   "InternalName": "TruthOrDare",
   "Punchline": "Run Truth or Dare rounds at your venue without tracking rolls by hand.",
@@ -16,6 +19,6 @@
     "prompts"
   ],
   "DalamudApiLevel": 15,
-  "Changelog": "- Truth or Dare 1.0 Release!\n- Run Truth or Dare rounds at your venue without tracking rolls by hand.",
+  "Changelog": "- Introducing Truth or Dare v2.0! Complete UI overhaul. Big thank you to Aestus for the new UI designs!",
   "IconUrl": "https://raw.githubusercontent.com/OOFGamesss/OOFGamesPlugins/main/images/truthordare.png"
 }

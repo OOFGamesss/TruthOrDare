@@ -106,7 +106,7 @@ The optional additions: the jackpot roll, bonus prizes on chosen numbers, the au
 
 #### UI
 
-Pick the two theme colours that every other colour in the window is derived from.
+Change any of the 27 OOF Games theme colours. Edits show straight away, Save theme keeps them, and Reset colours puts the official palette back.
 
 ![UI Settings](Images/Screenshots/ui-settings.png)
 

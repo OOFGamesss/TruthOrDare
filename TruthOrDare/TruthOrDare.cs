@@ -4,6 +4,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using ECommons;
+using PluginUI;
 using TruthOrDare.Actions;
 using TruthOrDare.Config;
 using TruthOrDare.Events;
@@ -26,6 +27,7 @@ public sealed class TruthOrDare : IDalamudPlugin
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
 
     private const string MainCommand = "/tod";
     private const string StartCommand = "/todstart";
@@ -36,7 +38,6 @@ public sealed class TruthOrDare : IDalamudPlugin
 
     private readonly Configuration configuration;
     private readonly MessageQueue messageQueue;
-    private readonly ImageService imageService;
     private readonly RoundPersistence roundPersistence;
     private readonly RoundService roundService;
     private readonly ChatListener chatListener;
@@ -51,11 +52,13 @@ public sealed class TruthOrDare : IDalamudPlugin
         configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         configuration.Initialize(PluginInterface);
 
+        UiKit.Initialise(PluginInterface.UiBuilder, configuration.ThemeOverrides);
+
         var state = new RoundState();
         var profileStore = new ProfileStore(configuration);
         var chatSender = new ChatSender(ChatGui, Log);
         messageQueue = new MessageQueue(chatSender, Framework);
-        imageService = new ImageService(PluginInterface);
+        var imageService = new ImageService(PluginInterface, TextureProvider);
 
         var announcements = new AnnouncementService(configuration, messageQueue);
         var resolver = new WinnerResolver(configuration);
@@ -78,8 +81,9 @@ public sealed class TruthOrDare : IDalamudPlugin
             new PromptsTab(configuration, prompts),
             new SettingsTab(configuration, profileStore),
             new SupportTab(imageService, configuration),
-            new GuideTab(configuration, imageService),
-            configuration);
+            new GuideTab(configuration),
+            roundService,
+            imageService);
 
         mainWindow.Opened += chatListener.Enable;
         mainWindow.Closed += chatListener.Disable;
@@ -157,11 +161,11 @@ public sealed class TruthOrDare : IDalamudPlugin
         roundPersistence.Dispose();
 
         messageQueue.Dispose();
-        imageService.Dispose();
 
         windowSystem.RemoveAllWindows();
         mainWindow.Dispose();
 
+        UiKit.Dispose();
         ECommonsMain.Dispose();
     }
 }

@@ -1,10 +1,10 @@
-using System.Numerics;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
+using System;
+using System.Collections.Generic;
+using Dalamud.Interface;
+using PluginUI.Components;
+using PluginUI.Layout;
+using PluginUI.Theme;
 using TruthOrDare.Config;
-using TruthOrDare.Services;
-using TruthOrDare.UI.Components;
-using TruthOrDare.Utility;
 
 namespace TruthOrDare.UI.Tabs;
 
@@ -13,81 +13,110 @@ namespace TruthOrDare.UI.Tabs;
 public sealed class GuideTab
 {
     private readonly Configuration config;
-    private readonly ImageService imageService;
-    private readonly ThemedCard card = new();
 
-    public GuideTab(Configuration config, ImageService imageService)
+    public GuideTab(Configuration config)
     {
         this.config = config;
-        this.imageService = imageService;
     }
 
-    private Vector4 Primary => config.PrimaryColour;
-    private Vector4 Secondary => config.SecondaryColour;
+    public event Action? RoundRequested;
 
     public void Draw()
     {
-        ImGuiHelpers.ScaledDummy(4f);
-        LogoBanner.Draw(imageService, "truthordare.png", "", 200f);
-        ImGuiHelpers.ScaledDummy(8f);
+        DrawHowItWorks();
 
-        card.Draw("##HowCard", "How a Round Runs", Primary, Secondary, DrawHowItWorks);
-        card.Draw("##CommandsCard", "Commands", Primary, Secondary, DrawCommands);
-        card.Draw("##TriggersCard", "Chat Triggers", Primary, Secondary, DrawTriggers);
+        using (var columns = UiColumns.Begin("reference", [1f, 1f]))
+        {
+            DrawCommands();
+            columns.Next();
+            DrawTriggers();
+        }
     }
 
     private void DrawHowItWorks()
     {
-        var prefix = config.Settings.TriggerPrefix;
-        var seconds = config.Settings.EntryWindowSeconds;
-        var warning = config.Settings.WarningAtSeconds;
+        using var card = UiCard.Begin("how", CardStyle.Feature, "How a Round Runs", "From the first roll to the final dare.");
+        if (!card.Success)
+            return;
 
-        ImGui.BulletText($"The host starts a round here or by typing {prefix}tod in chat.");
-        ImGui.BulletText($"The plugin announces the game and opens entry for {seconds} seconds.");
+        if (card.HeaderAction("round", FontAwesomeIcon.ArrowRight, "Go to Round", Variant.Accent))
+            RoundRequested?.Invoke();
 
-        ImGui.Bullet();
-        ImGui.TextWrapped(config.Settings.RequireJoin
-            ? $"Players type {prefix}join, then /random. Rolls without a join are ignored."
-            : "Players enter with /random. Every roll during the window counts.");
-
-        ImGui.BulletText("Only the first roll from each player is recorded.");
-
-        if (config.Settings.EnableEntryWarning)
-            ImGui.BulletText($"With {warning} seconds left, the plugin posts a warning.");
-
-        ImGui.BulletText("When entry closes, the lowest roller picks truth or dare.");
-        ImGui.BulletText("The highest roller sets the question or the dare.");
-        ImGui.BulletText($"Stuck for an idea? {prefix}truth or {prefix}dare draws one from your list.");
+        UiDivider.Draw();
+        DrawSteps(BuildSteps());
     }
 
-    private void DrawCommands()
+    private List<string> BuildSteps()
     {
-        DrawRow("/tod", "Opens this window");
-        DrawRow("/tod config", "Opens this window on the settings section");
-        DrawRow("/todstart", "Starts a round");
-        DrawRow("/todstop", "Cancels the round in progress");
-        DrawRow("/todstatus", "Prints the current state to your own chat log");
+        var settings = config.Settings;
+        var prefix = settings.TriggerPrefix;
+        var entry = settings.RequireJoin
+            ? $"Players type {prefix}join, then /random. Rolls without a join are ignored."
+            : "Players enter with /random. Every roll during the window counts.";
+
+        var steps = new List<string>
+        {
+            $"The host starts a round here or by typing {prefix}tod in chat.",
+            $"The plugin announces the game and opens entry for {settings.EntryWindowSeconds} seconds.",
+            entry,
+            "Only the first roll from each player is recorded.",
+        };
+
+        if (settings.EnableEntryWarning)
+            steps.Add($"With {settings.WarningAtSeconds} seconds left, the plugin posts a warning.");
+
+        steps.Add("When entry closes, the lowest roller picks truth or dare.");
+        steps.Add("The highest roller sets the question or the dare.");
+        steps.Add($"Stuck for an idea? {prefix}truth or {prefix}dare draws one from your list.");
+        return steps;
+    }
+
+    private static void DrawSteps(List<string> steps)
+    {
+        var firstColumnCount = (steps.Count + 1) / 2;
+
+        using var columns = UiColumns.Begin("steps", [1f, 1f]);
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (i == firstColumnCount)
+                columns.Next();
+
+            UiNumberedStep.Draw(i + 1, steps[i]);
+        }
+    }
+
+    private static void DrawCommands()
+    {
+        using var card = UiCard.Begin("commands", CardStyle.Feature, "Commands", "Quick shortcuts for your game.", stretch: true);
+        if (!card.Success)
+            return;
+
+        UiDivider.Draw();
+        UiKeyRow.Draw("/tod", "Opens this window");
+        UiKeyRow.Draw("/tod config", "Opens this window on the settings section");
+        UiKeyRow.Draw("/todstart", "Starts a round");
+        UiKeyRow.Draw("/todstop", "Cancels the round in progress");
+        UiKeyRow.Draw("/todstatus", "Prints the current state to your own chat log");
     }
 
     private void DrawTriggers()
     {
-        var prefix = config.Settings.TriggerPrefix;
+        using var card = UiCard.Begin("triggers", CardStyle.Feature, "Chat Triggers", "Let the chat join in.", stretch: true);
+        if (!card.Success)
+            return;
 
-        DrawRow($"{prefix}tod", config.Settings.HostOnlyStart ? "Starts a round, host only" : "Starts a round");
-        DrawRow($"{prefix}join", config.Settings.RequireJoin ? "Enters the round" : "Enters the round, currently not required");
-        DrawRow($"{prefix}truth", "The asker draws a random truth");
-        DrawRow($"{prefix}dare", "The asker draws a random dare");
-
-        ImGuiHelpers.ScaledDummy(4f);
-        ImGui.TextWrapped(config.Settings.EnableChatTriggers
+        var settings = config.Settings;
+        var prefix = settings.TriggerPrefix;
+        var startText = settings.HostOnlyStart ? "Starts a round, host only" : "Starts a round";
+        var joinText = settings.RequireJoin ? "Enters the round" : "Enters the round, currently not required";
+        var statusText = settings.EnableChatTriggers
             ? "Triggers are on. Choose which channels are watched under Settings, Chat Channels."
-            : "Triggers are switched off under Settings, Game.");
-    }
+            : "Triggers are switched off under Settings, Game.";
 
-    private void DrawRow(string name, string description)
-    {
-        ImGui.TextColored(ThemeColours.AccentText(Secondary), name);
-        ImGui.SameLine(150f * ImGuiHelpers.GlobalScale);
-        ImGui.TextUnformatted(description);
-    }
-}
+        UiDivider.Draw();
+        UiKeyRow.Draw($"{prefix}tod", startText);
+        UiKeyRow.Draw($"{prefix}join", joinText);
+        UiKeyRow.Draw($"{prefix}truth", "The asker draws a random truth");
+        UiKeyRow.Draw($"{prefix}dare", "The asker draws a random dare");
+        UiNotice.Draw(statusText);
+    }}

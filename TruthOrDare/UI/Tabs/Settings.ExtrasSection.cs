@@ -1,12 +1,11 @@
 using System;
 using System.Linq;
-using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using PluginUI.Components;
+using PluginUI.Layout;
+using PluginUI.Theme;
 using TruthOrDare.Models;
-using TruthOrDare.UI.Components;
-using TruthOrDare.Utility;
 
 namespace TruthOrDare.UI.Tabs;
 
@@ -14,174 +13,136 @@ namespace TruthOrDare.UI.Tabs;
 
 public sealed partial class SettingsTab
 {
+    private const int HighestRoll = 999;
+    private const int LongestRulesLine = 512;
+    private const int LongestPrize = 128;
+    private const int LongestName = 64;
+    private const int LongestLabel = 64;
+    private const float PrizeNumberWidth = 60f;
+    private const float AddRowStackWidth = 300f;
+
     private int newBonusNumber = 100;
     private string newBonusPrize = "";
     private string newAutoSkipName = "";
 
     public void DrawExtrasSection()
     {
-        ImGuiHelpers.ScaledDummy(4f);
+        using var columns = UiColumns.Begin("extras", [1f, 1f]);
+        DrawJackpot();
+        DrawAutoSkip();
+        DrawForfeitList();
 
-        card.Draw("##JackpotCard", "Jackpot", Primary, Secondary, DrawJackpot);
-        card.Draw("##BonusCard", "Bonus Prizes", Primary, Secondary, DrawBonusPrizes);
-        card.Draw("##AutoSkipCard", "Auto-Skip List", Primary, Secondary, DrawAutoSkip);
-        card.Draw("##ForfeitCard", "Forfeit List", Primary, Secondary, DrawForfeitList);
+        columns.Next();
+        DrawBonusPrizes();
     }
 
     private void DrawJackpot()
     {
-        ImGui.TextWrapped("Landing this exact number overrides the normal result. Jackpot rounds cannot be passed on.");
-        ImGuiHelpers.ScaledDummy(4f);
+        using var card = UiCard.Begin("jackpot", CardStyle.Panel, "Jackpot");
+        if (!card.Success)
+            return;
 
-        var enabled = Settings.EnableJackpot;
-        if (SettingsControls.Switch("Enable the jackpot", ref enabled, ThemeColours.AccentText(Secondary)))
-        {
-            Settings.EnableJackpot = enabled;
-            config.Save();
-        }
+        UiText.Draw("Landing this exact number overrides the normal result. Jackpot rounds cannot be passed on.");
+        DrawToggle("enabled", "Enable the jackpot", Settings.EnableJackpot, value => Settings.EnableJackpot = value);
 
-        using (ImRaii.Disabled(!Settings.EnableJackpot))
-        {
-            ImGui.Indent();
+        using var disabled = ImRaii.Disabled(!Settings.EnableJackpot);
+        using var fields = UiColumns.Begin("jackpotFields", [4f, 5f], FieldStackWidth);
+        DrawNumber("roll", "Jackpot roll", Settings.JackpotValue, 1, HighestRoll, value => Settings.JackpotValue = value);
 
-            var value = Settings.JackpotValue;
-            if (SettingsControls.IntField("Jackpot roll", ref value, 1, 999))
-            {
-                Settings.JackpotValue = value;
-                config.Save();
-            }
-
-            var line = Settings.JackpotRulesLine;
-            if (SettingsControls.TextField("Extra rules line", ref line, 512,
-                    "Posted with the rules while the jackpot is on. Leave empty to skip it."))
-            {
-                Settings.JackpotRulesLine = line;
-                config.Save();
-            }
-
-            ImGui.Unindent();
-        }
+        fields.Next();
+        DrawTextField("rulesLine", "Extra rules line", Settings.JackpotRulesLine, LongestRulesLine,
+            value => Settings.JackpotRulesLine = value,
+            "Posted with the rules while the jackpot is on. Leave empty to skip it.");
     }
 
     private void DrawBonusPrizes()
     {
-        ImGui.TextWrapped("Prizes for landing an exact number. These are announced on their own and do not affect who is picked.");
-        ImGuiHelpers.ScaledDummy(4f);
+        using var card = UiCard.Begin("bonus", CardStyle.Panel, "Bonus Prizes", stretch: true);
+        if (!card.Success)
+            return;
 
-        var enabled = Settings.EnableBonusPrizes;
-        if (SettingsControls.Switch("Enable bonus prizes", ref enabled, ThemeColours.AccentText(Secondary)))
-        {
-            Settings.EnableBonusPrizes = enabled;
-            config.Save();
-        }
+        UiText.Draw("Prizes for landing an exact number. These are announced on their own and do not affect who is picked.");
+        DrawToggle("enabled", "Enable bonus prizes", Settings.EnableBonusPrizes, value => Settings.EnableBonusPrizes = value);
 
-        using (ImRaii.Disabled(!Settings.EnableBonusPrizes))
-        {
-            ImGui.Indent();
-
-            DrawBonusPrizeList();
-            ImGuiHelpers.ScaledDummy(4f);
-            DrawBonusPrizeAddRow();
-
-            var line = Settings.BonusPrizeRulesLine;
-            if (SettingsControls.TextField("Extra rules line", ref line, 512,
-                    "Posted with the rules while bonus prizes are on. Leave empty to skip it."))
-            {
-                Settings.BonusPrizeRulesLine = line;
-                config.Save();
-            }
-
-            ImGui.Unindent();
-        }
+        using var disabled = ImRaii.Disabled(!Settings.EnableBonusPrizes);
+        DrawBonusPrizeList();
+        DrawBonusPrizeAddRow();
+        DrawTextField("rulesLine", "Extra rules line", Settings.BonusPrizeRulesLine, LongestRulesLine,
+            value => Settings.BonusPrizeRulesLine = value,
+            "Posted with the rules while bonus prizes are on. Leave empty to skip it.");
     }
 
     private void DrawBonusPrizeList()
     {
         if (Settings.BonusPrizes.Count == 0)
         {
-            ImGui.TextDisabled("No bonus prizes set.");
+            UiText.Draw("No bonus prizes set.", Tone.Muted);
             return;
         }
 
-        using var table = ImRaii.Table("##BonusPrizes", 3, ImGuiTableFlags.RowBg);
-        if (!table.Success)
-            return;
+        UiRow.DrawHeader("ROLL", PrizeNumberWidth, "PRIZE");
 
-        ImGui.TableSetupColumn("Roll", ImGuiTableColumnFlags.WidthFixed, 70f * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Prize", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFrameHeight() * 1.6f);
-        ImGui.TableHeadersRow();
-
-        foreach (var prize in Settings.BonusPrizes.ToList())
+        BonusPrize? removed = null;
+        using (UiList.Begin())
         {
-            using var id = ImRaii.PushId($"bonus_{prize.Number}");
-
-            ImGui.TableNextRow();
-
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted(prize.Number.ToString());
-
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted(string.IsNullOrWhiteSpace(prize.Prize) ? "(no label)" : prize.Prize);
-
-            ImGui.TableNextColumn();
-            if (UIHelper.IconTextButton(FontAwesomeIcon.Times, "", "##removeBonus"))
+            for (var i = 0; i < Settings.BonusPrizes.Count; i++)
             {
-                Settings.BonusPrizes.Remove(prize);
-                config.Save();
+                if (DrawBonusPrize(i, Settings.BonusPrizes[i]))
+                    removed = Settings.BonusPrizes[i];
             }
         }
+
+        if (removed == null)
+            return;
+
+        Settings.BonusPrizes.Remove(removed);
+        config.Save();
+    }
+
+    private static bool DrawBonusPrize(int index, BonusPrize prize)
+    {
+        var label = string.IsNullOrWhiteSpace(prize.Prize) ? "(no label)" : prize.Prize;
+
+        using var row = UiRow.Begin($"{index}");
+        row.Cell($"{prize.Number}", PrizeNumberWidth, Tone.Primary);
+        var isRemoved = row.Action("remove", FontAwesomeIcon.Times, "Removes this prize");
+        row.Text(label, Tone.Secondary);
+        return isRemoved;
     }
 
     private void DrawBonusPrizeAddRow()
     {
-        var buttonSize = UIHelper.CalcButtonSize(FontAwesomeIcon.Plus, "Add");
-        var numberWidth = 90f * ImGuiHelpers.GlobalScale;
-        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var isDuplicate = Settings.BonusPrizes.Any(prize => prize.Number == newBonusNumber);
+        var tooltip = isDuplicate ? $"{newBonusNumber} already has a prize." : "";
 
-        ImGui.SetNextItemWidth(numberWidth);
-        ImGui.InputInt("##bonusNumber", ref newBonusNumber, 0);
-        newBonusNumber = Math.Clamp(newBonusNumber, 1, 999);
+        using var columns = UiColumns.Begin("addPrize", [2f, 4f, 0f], AddRowStackWidth);
+        UiNumberField.Draw("roll", "Roll", ref newBonusNumber, 1, HighestRoll);
 
-        ImGui.SameLine();
-        var available = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(Math.Min(available - buttonSize.X - spacing, SettingsControls.TextWidth(available)));
-        ImGui.InputTextWithHint("##bonusPrize", "Prize, for example 100k gil", ref newBonusPrize, 128);
+        columns.Next();
+        UiTextField.Draw("prize", "Prize", ref newBonusPrize, LongestPrize, "Prize, for example 100k gil");
 
-        ImGui.SameLine();
+        columns.NextBelowLabel();
+        using var disabled = ImRaii.Disabled(isDuplicate);
+        if (!UiButton.Draw("add", FontAwesomeIcon.Plus, "Add", Variant.Positive, tooltip: tooltip))
+            return;
 
-        var duplicate = Settings.BonusPrizes.Any(p => p.Number == newBonusNumber);
-        using (ImRaii.Disabled(duplicate))
-        using (UIHelper.PushGreenButtonColours())
-        {
-            if (UIHelper.IconTextButton(FontAwesomeIcon.Plus, "Add", buttonSize, "##addBonus") && !duplicate)
-            {
-                Settings.BonusPrizes.Add(new BonusPrize { Number = newBonusNumber, Prize = newBonusPrize.Trim() });
-                newBonusPrize = "";
-                config.Save();
-            }
-        }
-
-        if (duplicate && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip($"{newBonusNumber} already has a prize.");
+        Settings.BonusPrizes.Add(new BonusPrize { Number = newBonusNumber, Prize = newBonusPrize.Trim() });
+        newBonusPrize = "";
+        config.Save();
     }
 
     private void DrawAutoSkip()
     {
-        ImGui.TextWrapped("Players here are passed over when picking, even if their roll would have won. Their rolls still count towards the round.");
-        ImGuiHelpers.ScaledDummy(4f);
+        using var card = UiCard.Begin("autoSkip", CardStyle.Panel, "Auto-Skip List");
+        if (!card.Success)
+            return;
 
-        var blast = Settings.AutoSkipBlast;
-        if (SettingsControls.Toggle("Name skipped players in chat", ref blast,
-                "Posts a line listing any auto-skipped player who rolled this round."))
-        {
-            Settings.AutoSkipBlast = blast;
-            config.Save();
-        }
+        UiText.Draw("Players here are passed over when picking, even if their roll would have won. Their rolls still count towards the round.");
+        DrawToggle("blast", "Name skipped players in chat", Settings.AutoSkipBlast,
+            value => Settings.AutoSkipBlast = value,
+            "Posts a line listing any auto-skipped player who rolled this round.");
 
-        ImGuiHelpers.ScaledDummy(4f);
         DrawAutoSkipList();
-        ImGuiHelpers.ScaledDummy(4f);
         DrawAutoSkipAddRow();
     }
 
@@ -189,86 +150,73 @@ public sealed partial class SettingsTab
     {
         if (Settings.AutoSkipPlayers.Count == 0)
         {
-            ImGui.TextDisabled("Nobody is being skipped.");
+            UiText.Draw("Nobody is being skipped.", Tone.Muted);
             return;
         }
 
-        foreach (var name in Settings.AutoSkipPlayers.ToList())
+        var removed = "";
+        using (UiList.Begin())
         {
-            using var id = ImRaii.PushId($"skip_{name}");
-
-            if (UIHelper.IconTextButton(FontAwesomeIcon.Times, "", "##removeSkip"))
+            foreach (var name in Settings.AutoSkipPlayers)
             {
-                Settings.AutoSkipPlayers.Remove(name);
-                config.Save();
+                if (DrawAutoSkipPlayer(name))
+                    removed = name;
             }
-
-            ImGui.SameLine();
-            ImGui.TextUnformatted(name);
         }
+
+        if (removed.Length == 0)
+            return;
+
+        Settings.AutoSkipPlayers.Remove(removed);
+        config.Save();
+    }
+
+    private static bool DrawAutoSkipPlayer(string name)
+    {
+        using var row = UiRow.Begin(name);
+        var isRemoved = row.Action("remove", FontAwesomeIcon.Times, "Stops skipping this player");
+        row.FittedText(name, Tone.Primary);
+        return isRemoved;
     }
 
     private void DrawAutoSkipAddRow()
     {
-        var buttonSize = UIHelper.CalcButtonSize(FontAwesomeIcon.Plus, "Add");
-        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var name = newAutoSkipName.Trim();
+        var isListed = Settings.AutoSkipPlayers.Contains(name, StringComparer.OrdinalIgnoreCase);
+        var canAdd = name.Length > 0 && !isListed;
 
-        var available = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(Math.Min(available - buttonSize.X - spacing, SettingsControls.TextWidth(available)));
-        ImGui.InputTextWithHint("##skipName", "Character name", ref newAutoSkipName, 64);
+        using var columns = UiColumns.Begin("addSkip", [1f, 0f], AddRowStackWidth);
+        UiTextField.Draw("name", "", ref newAutoSkipName, LongestName, "Character name");
 
-        ImGui.SameLine();
+        columns.Next();
+        using var disabled = ImRaii.Disabled(!canAdd);
+        if (!UiButton.Draw("add", FontAwesomeIcon.Plus, "Add", Variant.Positive))
+            return;
 
-        var canAdd = !string.IsNullOrWhiteSpace(newAutoSkipName) &&
-                     !Settings.AutoSkipPlayers.Contains(newAutoSkipName.Trim(), StringComparer.OrdinalIgnoreCase);
-
-        using (ImRaii.Disabled(!canAdd))
-        using (UIHelper.PushGreenButtonColours())
-        {
-            if (UIHelper.IconTextButton(FontAwesomeIcon.Plus, "Add", buttonSize, "##addSkip") && canAdd)
-            {
-                Settings.AutoSkipPlayers.Add(newAutoSkipName.Trim());
-                newAutoSkipName = "";
-                config.Save();
-            }
-        }
+        Settings.AutoSkipPlayers.Add(name);
+        newAutoSkipName = "";
+        config.Save();
     }
 
     private void DrawForfeitList()
     {
-        ImGui.TextWrapped(
+        using var card = UiCard.Begin("forfeit", CardStyle.Panel, "Forfeit List");
+        if (!card.Success)
+            return;
+
+        UiText.Draw(
             "Names everyone who rolled at or under a threshold, alongside the result. " +
             "Off by default. Turn it on only if your venue runs that way.");
 
-        ImGuiHelpers.ScaledDummy(4f);
+        DrawToggle("enabled", "Enable the forfeit list", Settings.EnableStripList, value => Settings.EnableStripList = value);
 
-        var enabled = Settings.EnableStripList;
-        if (SettingsControls.Switch("Enable the forfeit list", ref enabled, ThemeColours.AccentText(Secondary)))
-        {
-            Settings.EnableStripList = enabled;
-            config.Save();
-        }
+        using var disabled = ImRaii.Disabled(!Settings.EnableStripList);
+        using var fields = UiColumns.Begin("forfeitFields", [1f, 1f], FieldStackWidth);
+        DrawNumber("threshold", "Roll at or under", Settings.StripThreshold, 1, HighestRoll, value => Settings.StripThreshold = value);
 
-        using (ImRaii.Disabled(!Settings.EnableStripList))
-        {
-            ImGui.Indent();
-
-            var threshold = Settings.StripThreshold;
-            if (SettingsControls.IntField("Roll at or under", ref threshold, 1, 999))
-            {
-                Settings.StripThreshold = threshold;
-                config.Save();
-            }
-
-            var label = Settings.StripLabel;
-            if (SettingsControls.TextField("List label", ref label, 64,
-                    "The word used before the names in the result line.", 200f))
-            {
-                Settings.StripLabel = label;
-                config.Save();
-            }
-
-            ImGui.Unindent();
-        }
+        fields.Next();
+        DrawTextField("label", "List label", Settings.StripLabel, LongestLabel,
+            value => Settings.StripLabel = value,
+            "The word used before the names in the result line.");
     }
 }

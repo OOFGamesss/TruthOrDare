@@ -1,10 +1,10 @@
 using System;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
-using TruthOrDare.UI.Components;
-using TruthOrDare.Utility;
+using PluginUI.Components;
+using PluginUI.Layout;
+using PluginUI.Theme;
 
 namespace TruthOrDare.UI.Tabs;
 
@@ -12,141 +12,158 @@ namespace TruthOrDare.UI.Tabs;
 
 public sealed partial class SettingsTab
 {
+    private const string DefaultProfile = "Default";
+    private const int LongestProfileName = 64;
+    private const float SaveRowStackWidth = 300f;
+
     private string newProfileName = "";
-    private string selectedProfile = "Default";
+    private string selectedProfile = DefaultProfile;
     private string profileFeedback = "";
 
     public void DrawProfilesSection()
     {
-        ImGuiHelpers.ScaledDummy(4f);
+        DrawSaveProfile();
 
-        card.Draw("##SaveProfileCard", "Save a Profile", Primary, Secondary, DrawSaveProfile);
-        card.Draw("##ManageProfileCard", "Saved Profiles", Primary, Secondary, DrawManageProfiles);
-        card.Draw("##TransferProfileCard", "Import and Export", Primary, Secondary, DrawTransferProfiles);
+        using var columns = UiColumns.Begin("profiles", [1f, 1f]);
+        DrawManageProfiles();
+        columns.Next();
+        DrawTransferProfiles();
     }
 
     private void DrawSaveProfile()
     {
-        ImGui.TextWrapped(
+        using var card = UiCard.Begin("save", CardStyle.Panel, "Save a Profile");
+        if (!card.Success)
+            return;
+
+        UiText.Draw(
             "A profile stores every game setting, every announcement, and your prompt list. " +
             "Handy when you host at more than one venue.");
 
-        ImGuiHelpers.ScaledDummy(4f);
-        ImGui.TextUnformatted($"Currently loaded: {config.CurrentProfileName}");
-        ImGuiHelpers.ScaledDummy(4f);
+        UiNotice.DrawValue("CURRENTLY LOADED", config.CurrentProfileName);
+        DrawSaveRow();
+    }
 
-        var buttonSize = UIHelper.CalcButtonSize(FontAwesomeIcon.Save, "Save");
-        var spacing = ImGui.GetStyle().ItemSpacing.X;
-
-        var available = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(Math.Min(available - buttonSize.X - spacing, SettingsControls.TextWidth(available)));
-        ImGui.InputTextWithHint("##profileName", "Profile name", ref newProfileName, 64);
-
-        ImGui.SameLine();
-
+    private void DrawSaveRow()
+    {
         var canSave = !string.IsNullOrWhiteSpace(newProfileName);
-        using (ImRaii.Disabled(!canSave))
-        using (UIHelper.PushGreenButtonColours())
-        {
-            if (UIHelper.IconTextButton(FontAwesomeIcon.Save, "Save", buttonSize, "##saveProfile") && canSave)
-            {
-                var name = newProfileName.Trim();
-                profiles.SaveCurrentAs(name);
-                selectedProfile = name;
-                newProfileName = "";
-                profileFeedback = $"Saved '{name}'.";
-            }
-        }
+
+        using var columns = UiColumns.Begin("saveRow", [1f, 0f], SaveRowStackWidth);
+        UiTextField.Draw("name", "Profile name", ref newProfileName, LongestProfileName, "Profile name");
+
+        columns.NextBelowLabel();
+        using var disabled = ImRaii.Disabled(!canSave);
+        if (!UiButton.Draw("save", FontAwesomeIcon.Save, "Save profile", Variant.Positive))
+            return;
+
+        var name = newProfileName.Trim();
+        profiles.SaveCurrentAs(name);
+        selectedProfile = name;
+        newProfileName = "";
+        profileFeedback = $"Saved '{name}'.";
     }
 
     private void DrawManageProfiles()
     {
-        var names = profiles.GetProfileNames();
+        using var card = UiCard.Begin("manage", CardStyle.Panel, "Saved Profiles", "Choose a profile to load or remove.", stretch: true);
+        if (!card.Success)
+            return;
 
-        ImGui.SetNextItemWidth(240f * ImGuiHelpers.GlobalScale);
-        using (var combo = ImRaii.Combo("##profileSelect", selectedProfile))
+        DrawProfileCombo();
+
+        var isDefault = selectedProfile.Equals(DefaultProfile, StringComparison.OrdinalIgnoreCase);
+        using (var columns = UiColumns.Begin("manageButtons", [0f, 0f], 0f))
         {
-            if (combo.Success)
-            {
-                foreach (var name in names)
-                {
-                    if (ImGui.Selectable(name, name == selectedProfile))
-                        selectedProfile = name;
-                }
-            }
-        }
-
-        ImGuiHelpers.ScaledDummy(4f);
-
-        var isDefault = selectedProfile.Equals("Default", StringComparison.OrdinalIgnoreCase);
-
-        using (ImRaii.Disabled(isDefault))
-        {
-            if (UIHelper.IconTextButton(FontAwesomeIcon.FolderOpen, "Load", "##loadProfile"))
-            {
-                profileFeedback = profiles.Load(selectedProfile)
-                    ? $"Loaded '{selectedProfile}'."
-                    : $"Could not load '{selectedProfile}'.";
-            }
-        }
-
-        if (isDefault && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip("Default is your live settings, so there is nothing to load.");
-
-        ImGui.SameLine();
-
-        using (ImRaii.Disabled(isDefault))
-        {
-            if (UIHelper.DestructiveButton(FontAwesomeIcon.TrashAlt, "Delete", "##deleteProfile",
-                    $"Deletes the profile '{selectedProfile}' and everything saved in it."))
-            {
-                profileFeedback = profiles.Delete(selectedProfile)
-                    ? $"Deleted '{selectedProfile}'."
-                    : $"Could not delete '{selectedProfile}'.";
-
-                selectedProfile = "Default";
-            }
+            DrawLoadButton(isDefault);
+            columns.Next();
+            DrawDeleteButton(isDefault);
         }
 
         DrawFeedback();
     }
 
+    private void DrawProfileCombo()
+    {
+        using var combo = UiCombo.Begin("selected", "Saved profile", selectedProfile);
+        if (!combo.Success)
+            return;
+
+        foreach (var name in profiles.GetProfileNames())
+        {
+            if (combo.Option(name, name == selectedProfile))
+                selectedProfile = name;
+        }
+    }
+
+    private void DrawLoadButton(bool isDefault)
+    {
+        var tooltip = isDefault
+            ? "Default is your live settings, so there is nothing to load."
+            : "Replaces your settings, announcements and prompts with this profile.";
+
+        using var disabled = ImRaii.Disabled(isDefault);
+        if (!UiButton.Draw("load", FontAwesomeIcon.Download, "Load", Variant.Secondary, tooltip: tooltip))
+            return;
+
+        profileFeedback = profiles.Load(selectedProfile)
+            ? $"Loaded '{selectedProfile}'."
+            : $"Could not load '{selectedProfile}'.";
+    }
+
+    private void DrawDeleteButton(bool isDefault)
+    {
+        var tooltip = $"Deletes the profile '{selectedProfile}' and everything saved in it.";
+
+        using var disabled = ImRaii.Disabled(isDefault);
+        if (!UiGuardedButton.Draw("delete", FontAwesomeIcon.TrashAlt, "Delete", tooltip))
+            return;
+
+        profileFeedback = profiles.Delete(selectedProfile)
+            ? $"Deleted '{selectedProfile}'."
+            : $"Could not delete '{selectedProfile}'.";
+
+        selectedProfile = DefaultProfile;
+    }
+
     private void DrawTransferProfiles()
     {
-        ImGui.TextWrapped("Profiles move as plain text, so you can paste one to another character or share it with a co-host.");
-        ImGuiHelpers.ScaledDummy(4f);
+        using var card = UiCard.Begin("transfer", CardStyle.Panel, "Import and Export", stretch: true);
+        if (!card.Success)
+            return;
 
-        if (UIHelper.IconTextButton(FontAwesomeIcon.Copy, "Copy Selected", "##exportProfile"))
-            CopyProfile(selectedProfile);
+        UiText.Draw("Profiles move as plain text, so you can paste one to another character or share it with a co-host.");
 
-        ImGui.SameLine();
-
-        if (UIHelper.IconTextButton(FontAwesomeIcon.Copy, "Copy All", "##exportAllProfiles"))
+        using (var columns = UiColumns.Begin("copyButtons", [1f, 1f], FieldStackWidth))
         {
-            ImGui.SetClipboardText(profiles.ExportAllToString());
-            profileFeedback = "Copied every profile to the clipboard.";
+            if (UiButton.Draw("copySelected", FontAwesomeIcon.Copy, "Copy Selected", Variant.Secondary, fill: true))
+                CopyProfile(selectedProfile);
+
+            columns.Next();
+            if (UiButton.Draw("copyAll", FontAwesomeIcon.Copy, "Copy All", Variant.Secondary, fill: true))
+                CopyAllProfiles();
         }
 
-        ImGuiHelpers.ScaledDummy(4f);
-
-        if (UIHelper.IconTextButton(FontAwesomeIcon.Paste, "Paste One", "##importProfile"))
+        using (var columns = UiColumns.Begin("pasteButtons", [1f, 1f], FieldStackWidth))
         {
-            profileFeedback = profiles.ImportFromString(ImGui.GetClipboardText())
-                ? "Imported a profile from the clipboard."
-                : "The clipboard did not contain a profile.";
-        }
+            if (UiButton.Draw("pasteOne", FontAwesomeIcon.Paste, "Paste One", Variant.Secondary, fill: true))
+                PasteProfile();
 
-        ImGui.SameLine();
-
-        if (UIHelper.DestructiveButton(FontAwesomeIcon.Paste, "Paste All", "##importAllProfiles",
-                "Reads a whole profile list from the clipboard, replacing any profile of the same name."))
-        {
-            profileFeedback = profiles.ImportAllFromString(ImGui.GetClipboardText())
-                ? "Imported profiles from the clipboard."
-                : "The clipboard did not contain a profile list.";
+            columns.Next();
+            DrawPasteAllButton();
         }
 
         DrawFeedback();
+    }
+
+    private void DrawPasteAllButton()
+    {
+        const string tooltip = "Reads a whole profile list from the clipboard, replacing any profile of the same name.";
+        if (!UiGuardedButton.Draw("pasteAll", FontAwesomeIcon.Paste, "Paste All", tooltip, fill: true))
+            return;
+
+        profileFeedback = profiles.ImportAllFromString(ImGui.GetClipboardText())
+            ? "Imported profiles from the clipboard."
+            : "The clipboard did not contain a profile list.";
     }
 
     private void CopyProfile(string name)
@@ -162,12 +179,24 @@ public sealed partial class SettingsTab
         }
     }
 
+    private void CopyAllProfiles()
+    {
+        ImGui.SetClipboardText(profiles.ExportAllToString());
+        profileFeedback = "Copied every profile to the clipboard.";
+    }
+
+    private void PasteProfile()
+    {
+        profileFeedback = profiles.ImportFromString(ImGui.GetClipboardText())
+            ? "Imported a profile from the clipboard."
+            : "The clipboard did not contain a profile.";
+    }
+
     private void DrawFeedback()
     {
         if (profileFeedback.Length == 0)
             return;
 
-        ImGuiHelpers.ScaledDummy(4f);
-        ImGui.TextColored(ThemeColours.AccentTextMuted(Secondary), profileFeedback);
+        UiText.Draw(profileFeedback, Tone.Accent);
     }
 }

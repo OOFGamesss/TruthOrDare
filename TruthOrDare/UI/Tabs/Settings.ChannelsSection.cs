@@ -1,9 +1,11 @@
 using System;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
+using System.Collections.Generic;
 using Dalamud.Interface.Utility.Raii;
+using PluginUI.Components;
+using PluginUI.Fonts;
+using PluginUI.Layout;
+using PluginUI.Theme;
 using TruthOrDare.Models;
-using TruthOrDare.UI.Components;
 
 namespace TruthOrDare.UI.Tabs;
 
@@ -11,124 +13,187 @@ namespace TruthOrDare.UI.Tabs;
 
 public sealed partial class SettingsTab
 {
+    private const int TriggerColumnCount = 3;
+    private const float TriggerStackWidth = 480f;
+
+    private static readonly ChatChannelType[] ChannelMenuOrder = BuildChannelMenuOrder();
+
     public void DrawChannelsSection()
     {
-        ImGuiHelpers.ScaledDummy(4f);
+        using (var columns = UiColumns.Begin("channels", [1f, 1f]))
+        {
+            DrawOutputChannels();
+            columns.Next();
+            DrawPosting();
+            DrawPerWinnerChannels();
+        }
 
-        card.Draw("##OutputCard", "Where Messages Go", Primary, Secondary, DrawOutputChannels);
-        card.Draw("##PostingCard", "Posting", Primary, Secondary, DrawPosting);
-        card.Draw("##PerWinnerCard", "Per-Pick Channels", Primary, Secondary, DrawPerWinnerChannels);
-        card.Draw("##TriggerCard", "Where Triggers Are Read From", Primary, Secondary, DrawTriggerChannels);
-    }
-
-    private void DrawPosting()
-    {
-        PostingToggle("Announce the rules",
-            "The rules block posted as a round opens.\n" +
-            "When off, nothing is posted before entry.",
-            () => Settings.AutoPostRules, value => Settings.AutoPostRules = value);
-
-        PostingToggle("Announce the opening countdown",
-            "Posts 3, 2, 1, Go before entry opens.\n" +
-            "When off, rolls are read the moment the round starts.",
-            () => Settings.AutoPostCountdown, value => Settings.AutoPostCountdown = value);
-
-        PostingToggle("Announce the closing countdown",
-            "Posts 3, 2, 1 as the entry window runs out.",
-            () => Settings.AutoPostClosingCountdown, value => Settings.AutoPostClosingCountdown = value);
-
-        PostingToggle("Announce the result",
-            "When off, use the Copy Result button on the round panel instead.",
-            () => Settings.AutoPostResults, value => Settings.AutoPostResults = value);
-    }
-
-    private void PostingToggle(string label, string tooltip, Func<bool> get, Action<bool> set)
-    {
-        var value = get();
-        if (!SettingsControls.Toggle(label, ref value, tooltip))
-            return;
-
-        set(value);
-        config.Save();
+        DrawTriggerChannels();
     }
 
     private void DrawOutputChannels()
     {
+        using var card = UiCard.Begin("output", CardStyle.Panel, "Where Messages Go", "Select an output channel for each message type.", stretch: true);
+        if (!card.Success)
+            return;
+
         var channels = Settings.ChatChannels;
 
-        var rules = channels.RulesChannel;
-        SaveIf(SettingsControls.ChannelCombo("Rules", ref rules, "The rules block posted as a round opens.") && Set(() => channels.RulesChannel = rules));
+        using var list = UiList.Begin();
+        DrawChannel("rules", "Rules", channels.RulesChannel,
+            value => channels.RulesChannel = value,
+            "The rules block posted as a round opens.");
 
-        var countdown = channels.CountdownChannel;
-        SaveIf(SettingsControls.ChannelCombo("Countdown", ref countdown, "The opening countdown, the entry warning, and the closing countdown.") && Set(() => channels.CountdownChannel = countdown));
+        DrawChannel("countdown", "Countdown", channels.CountdownChannel,
+            value => channels.CountdownChannel = value,
+            "The opening countdown, the entry warning, and the closing countdown.");
 
-        var status = channels.StatusChannel;
-        SaveIf(SettingsControls.ChannelCombo("Status", ref status, "Rolls closed, and the notice when too few players rolled.") && Set(() => channels.StatusChannel = status));
+        DrawChannel("status", "Status", channels.StatusChannel,
+            value => channels.StatusChannel = value,
+            "Rolls closed, and the notice when too few players rolled.");
 
-        var results = channels.ResultsChannel;
-        SaveIf(SettingsControls.ChannelCombo("Results", ref results, "Who was picked.") && Set(() => channels.ResultsChannel = results));
+        DrawChannel("results", "Results", channels.ResultsChannel,
+            value => channels.ResultsChannel = value,
+            "Who was picked.");
 
-        var prompt = channels.PromptChannel;
-        SaveIf(SettingsControls.ChannelCombo("Prompts", ref prompt, "Truths and dares drawn from your list.") && Set(() => channels.PromptChannel = prompt));
+        DrawChannel("prompts", "Prompts", channels.PromptChannel,
+            value => channels.PromptChannel = value,
+            "Truths and dares drawn from your list.");
 
-        var jackpot = channels.JackpotChannel;
-        SaveIf(SettingsControls.ChannelCombo("Jackpot", ref jackpot) && Set(() => channels.JackpotChannel = jackpot));
+        DrawChannel("jackpot", "Jackpot", channels.JackpotChannel,
+            value => channels.JackpotChannel = value);
 
-        var bonus = channels.BonusPrizesChannel;
-        SaveIf(SettingsControls.ChannelCombo("Bonus prizes", ref bonus) && Set(() => channels.BonusPrizesChannel = bonus));
+        DrawChannel("bonus", "Bonus prizes", channels.BonusPrizesChannel,
+            value => channels.BonusPrizesChannel = value);
+    }
+
+    private void DrawPosting()
+    {
+        using var card = UiCard.Begin("posting", CardStyle.Panel, "Posting", "Control which events get announced.");
+        if (!card.Success)
+            return;
+
+        using var columns = UiColumns.Begin("postingColumns", [1f, 1f], FieldStackWidth);
+        DrawToggle("rules", "Announce the rules", Settings.AutoPostRules,
+            value => Settings.AutoPostRules = value,
+            "The rules block posted as a round opens. When off, nothing is posted before entry.");
+
+        DrawToggle("opening", "Opening countdown", Settings.AutoPostCountdown,
+            value => Settings.AutoPostCountdown = value,
+            "Posts 3, 2, 1, Go before entry opens. When off, rolls are read the moment the round starts.");
+
+        columns.Next();
+        DrawToggle("closing", "Closing countdown", Settings.AutoPostClosingCountdown,
+            value => Settings.AutoPostClosingCountdown = value,
+            "Posts 3, 2, 1 as the entry window runs out.");
+
+        DrawToggle("result", "Announce the result", Settings.AutoPostResults,
+            value => Settings.AutoPostResults = value,
+            "When off, use the Copy Outcome Message button on the Round page instead.");
     }
 
     private void DrawPerWinnerChannels()
     {
+        using var card = UiCard.Begin("perPick", CardStyle.Panel, "Per-Pick Channels", stretch: true);
+        if (!card.Success)
+            return;
+
         var channels = Settings.ChatChannels;
 
-        var perWinner = channels.UseWinnerSpecificChannels;
-        if (SettingsControls.Toggle("Announce each pick separately", ref perWinner,
-                "Sends one message per picked player instead of a single summary line,\n" +
-                "so each can go to a different channel."))
+        DrawToggle("separately", "Announce each pick separately", channels.UseWinnerSpecificChannels,
+            value => channels.UseWinnerSpecificChannels = value,
+            "Sends one message per picked player instead of a single summary line, so each can go to a different channel.");
+
+        using var disabled = ImRaii.Disabled(!channels.UseWinnerSpecificChannels);
+        using var columns = UiColumns.Begin("pickChannels", [1f, 1f], FieldStackWidth);
+        DrawChannel("first", "First pick", channels.Winner1Channel, value => channels.Winner1Channel = value);
+        columns.Next();
+        DrawChannel("second", "Second pick", channels.Winner2Channel, value => channels.Winner2Channel = value);
+    }
+
+    private void DrawChannel(string id, string label, ChatChannelType current, Action<ChatChannelType> apply, string tooltip = "")
+    {
+        var currentLabel = ChatChannelSettings.GetChannelLabel(current);
+
+        using var combo = UiCombo.Begin(id, label, currentLabel, ComboStyle.Row, tooltip);
+        if (!combo.Success)
+            return;
+
+        foreach (var channel in ChannelMenuOrder)
         {
-            channels.UseWinnerSpecificChannels = perWinner;
+            var name = ChatChannelSettings.GetChannelLabel(channel);
+            if (!combo.Option(name, channel == current))
+                continue;
+
+            apply(channel);
             config.Save();
         }
+    }
 
-        using (ImRaii.Disabled(!channels.UseWinnerSpecificChannels))
+    private static ChatChannelType[] BuildChannelMenuOrder()
+    {
+        var order = new List<ChatChannelType>();
+        foreach (var channel in Enum.GetValues<ChatChannelType>())
         {
-            ImGui.Indent();
+            if (channel == ChatChannelType.Alliance)
+                continue;
 
-            var first = channels.Winner1Channel;
-            SaveIf(SettingsControls.ChannelCombo("First pick", ref first) && Set(() => channels.Winner1Channel = first));
+            order.Add(channel);
 
-            var second = channels.Winner2Channel;
-            SaveIf(SettingsControls.ChannelCombo("Second pick", ref second) && Set(() => channels.Winner2Channel = second));
-
-            ImGui.Unindent();
+            if (channel == ChatChannelType.Party)
+                order.Add(ChatChannelType.Alliance);
         }
+
+        return order.ToArray();
     }
 
     private void DrawTriggerChannels()
     {
-        ImGui.TextWrapped(
-            $"The plugin only acts on {Settings.TriggerPrefix}tod, {Settings.TriggerPrefix}join, " +
-            $"{Settings.TriggerPrefix}truth and {Settings.TriggerPrefix}dare in the channels ticked here.");
-
-        ImGuiHelpers.ScaledDummy(4f);
-
-        using (ImRaii.Disabled(!Settings.EnableChatTriggers))
-        {
-            if (SettingsControls.ChannelChecklist("##TriggerChannels", Settings.ChatChannels.TriggerChannels))
-                config.Save();
-        }
-
-        if (Settings.EnableChatTriggers)
+        using var card = UiCard.Begin("triggers", CardStyle.Panel, "Where Triggers Are Read From");
+        if (!card.Success)
             return;
 
-        ImGuiHelpers.ScaledDummy(4f);
-        ImGui.TextDisabled("Chat triggers are switched off under Settings, Game.");
+        var prefix = Settings.TriggerPrefix;
+        UiText.Draw(
+            $"The plugin only acts on {prefix}tod, {prefix}join, {prefix}truth and {prefix}dare " +
+            "in the channels ticked here.");
+
+        using (ImRaii.Disabled(!Settings.EnableChatTriggers))
+            DrawTriggerChecklist();
+
+        if (!Settings.EnableChatTriggers)
+            UiText.Draw("Chat triggers are switched off under Settings, Game.", Tone.Muted, TextSize.Small);
     }
 
-    private static bool Set(Action apply)
+    private void DrawTriggerChecklist()
     {
-        apply();
-        return true;
+        var channels = Enum.GetValues<ChatChannelType>();
+        var perColumn = (channels.Length + TriggerColumnCount - 1) / TriggerColumnCount;
+
+        using var columns = UiColumns.Begin("triggerChannels", [1f, 1f, 1f], TriggerStackWidth);
+        for (var i = 0; i < channels.Length; i++)
+        {
+            var startsColumn = i > 0 && i % perColumn == 0;
+            if (startsColumn)
+                columns.Next();
+
+            DrawTriggerChannel(channels[i]);
+        }
+    }
+
+    private void DrawTriggerChannel(ChatChannelType channel)
+    {
+        var selection = Settings.ChatChannels.TriggerChannels;
+        var isTicked = selection.Contains(channel);
+        var label = ChatChannelSettings.GetChannelLabel(channel);
+        if (!UiCheckbox.Draw($"{channel}", label, ref isTicked))
+            return;
+
+        if (isTicked)
+            selection.Add(channel);
+        else
+            selection.Remove(channel);
+
+        config.Save();
     }
 }

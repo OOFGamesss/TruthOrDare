@@ -1,33 +1,30 @@
-using System;
 using System.IO;
-using Dalamud.Interface.Textures.TextureWraps;
+using Dalamud.Interface.Textures;
 using Dalamud.Plugin;
-using ECommons.ImGuiMethods;
+using Dalamud.Plugin.Services;
 
 namespace TruthOrDare.Services;
 
 /// <summary>Loads images shipped alongside the plugin.</summary>
 
-public sealed class ImageService : IDisposable
+public sealed class ImageService
 {
+    private readonly ITextureProvider textureProvider;
     private readonly string bundledDirectory;
 
-    public ImageService(IDalamudPluginInterface pluginInterface)
+    public ImageService(IDalamudPluginInterface pluginInterface, ITextureProvider textureProvider)
     {
+        this.textureProvider = textureProvider;
+
         var assemblyDirectory =
             pluginInterface.AssemblyLocation.DirectoryName ?? pluginInterface.AssemblyLocation.FullName;
 
         bundledDirectory = Path.Combine(assemblyDirectory, "Images");
     }
 
-    public IDalamudTextureWrap? GetBundled(string fileName)
+    public ISharedImmediateTexture GetBundled(string fileName)
     {
-        if (string.IsNullOrWhiteSpace(fileName))
-            return null;
-
-        var path = Path.Combine(bundledDirectory, fileName.Trim());
-        return ThreadLoadImageHandler.TryGetTextureWrap(path, out var texture) ? texture : null;
+        var path = Path.Combine(bundledDirectory, fileName);
+        return textureProvider.GetFromFile(path);
     }
-
-    public void Dispose() => ThreadLoadImageHandler.ClearAll();
 }

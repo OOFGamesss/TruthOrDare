@@ -7,7 +7,7 @@ using Dalamud.Plugin.Services;
 using TruthOrDare.Config;
 using TruthOrDare.Models;
 using TruthOrDare.UI;
-using TruthOrDare.UI.Components;
+using TruthOrDare.Utility;
 
 namespace TruthOrDare.IPC;
 
@@ -85,7 +85,7 @@ public sealed class GambaWhereRules : IDisposable
             Rule("Game", "Truth or Dare"),
             Rule("Entry Window", $"{settings.EntryWindowSeconds}s"),
             Rule("How to Enter", EntryInstruction(settings)),
-            Rule("Resolution", ResolutionControls.Label(settings.WinnerMode)),
+            Rule("Resolution", WinnerModes.Label(settings.WinnerMode)),
             Rule("Players Picked", PlayersPicked(settings)),
             Rule("Prompts", RatingLabel(settings.PromptRating)),
         };

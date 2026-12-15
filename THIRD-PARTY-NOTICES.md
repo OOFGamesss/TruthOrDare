@@ -38,5 +38,5 @@ SOFTWARE.
 
 ## ECommons
 
-Chat sending and image loading use [ECommons](https://github.com/NightmareXIV/ECommons) by
+Chat sending uses [ECommons](https://github.com/NightmareXIV/ECommons) by
 NightmareXIV, licensed AGPL-3.0.

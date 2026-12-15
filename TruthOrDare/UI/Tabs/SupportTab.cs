@@ -1,10 +1,11 @@
-using Dalamud.Bindings.ImGui;
+using System.Numerics;
 using Dalamud.Interface;
-using Dalamud.Interface.Components;
-using Dalamud.Interface.Utility;
+using PluginUI.Components;
+using PluginUI.Fonts;
+using PluginUI.Layout;
+using PluginUI.Theme;
 using TruthOrDare.Config;
 using TruthOrDare.Services;
-using TruthOrDare.UI.Components;
 using TruthOrDare.Utility;
 
 namespace TruthOrDare.UI.Tabs;
@@ -19,11 +20,10 @@ public sealed class SupportTab
     private const string KirinUrl = "https://github.com/kirin-xiv";
     private const string NilahUrl = "https://github.com/nilah-xiv";
 
-    private const string DiscordJoinLine = "Join the OOF Games Discord ";
-    private const string WebsiteVisitLine = "Visit the OOF Games Website ";
-    private const string OpenToDLine = "OpenToD by Kirin and Nilah ";
-    private const string KirinLine = "kirin-xiv on GitHub ";
-    private const string NilahLine = "nilah-xiv on GitHub ";
+    private const float CreatorStackWidth = 560f;
+    private const float LinksStackWidth = 400f;
+
+    private static readonly Vector2 LogoSize = new(186f, 186f);
 
     private readonly ImageService imageService;
     private readonly Configuration config;
@@ -36,143 +36,150 @@ public sealed class SupportTab
 
     public void Draw()
     {
-        LogoBanner.Draw(imageService, "oofgames.png", "Created by OOF Games");
-        ImGuiHelpers.ScaledDummy(6f);
-        ImGui.Separator();
-        ImGuiHelpers.ScaledDummy(8f);
+        DrawCreator();
         DrawFaq();
-        DrawLinks();
         DrawCredits();
     }
 
-    private void DrawCredits()
+    private void DrawCreator()
     {
-        ImGuiHelpers.ScaledDummy(4f);
-        ImGui.Separator();
-        ImGuiHelpers.ScaledDummy(8f);
+        using var card = UiCard.Begin("creator", CardStyle.Panel, "Created by OOF Games");
+        if (!card.Success)
+            return;
 
-        const string heading = "Built on the work of";
-        LogoBanner.CentreForWidth(ImGui.CalcTextSize(heading).X);
-        ImGui.TextColored(ThemeColours.AccentText(config.SecondaryColour), heading);
+        using var columns = UiColumns.Begin("creatorColumns", [0f, 1f], CreatorStackWidth);
+        UiImage.Draw(imageService.GetBundled("oofgames.png"), LogoSize);
 
-        ImGuiHelpers.ScaledDummy(4f);
+        columns.Next();
+        UiText.Draw("PLAY HARD, WIN BIG", Tone.Primary, TextSize.Heading);
+        UiText.Draw("Truth or Dare is an OOF Games experience. Get support, updates, and community resources below.");
+        DrawLinks();
+        UiText.Draw("Connect with the OOF Games community, or browse the official site.", Tone.Muted, TextSize.Small);
+    }
 
-        DrawLinkRow("##openOpenToD", OpenToDLine, OpenToDUrl);
-        DrawLinkRow("##openKirin", KirinLine, KirinUrl);
-        DrawLinkRow("##openNilah", NilahLine, NilahUrl);
+    private void DrawLinks()
+    {
+        var discordLogo = imageService.GetBundled("discordlogo.png");
 
-        const string thanks =
-            "The round logic here is derived from OpenToD, released under the MIT licence and left " +
-            "open for others to build on. Thanks to Kirin and Nilah for that.";
+        using var columns = UiColumns.Begin("links", [1f, 1f], LinksStackWidth);
+        if (UiButton.Draw("discord", discordLogo, "Join the Discord", Variant.Primary, ButtonSize.Large, true, LinkTooltip(DiscordUrl)))
+            OpenBrowser.TryOpen(DiscordUrl);
 
-        ImGuiHelpers.ScaledDummy(4f);
-        LogoBanner.CentreWrapped(thanks, ImGui.GetContentRegionAvail().X);
+        columns.Next();
+        if (UiButton.Draw("website", FontAwesomeIcon.Globe, "OOF Games Website", Variant.Secondary, ButtonSize.Large, true, LinkTooltip(WebsiteUrl)))
+            OpenBrowser.TryOpen(WebsiteUrl);
     }
 
     private void DrawFaq()
     {
+        using var card = UiCard.Begin("faq", CardStyle.Panel, "Frequently Asked Questions");
+        if (!card.Success)
+            return;
+
+        using var list = UiList.Begin();
+        DrawRoundQuestions();
+        DrawSetupQuestions();
+        DrawHelpQuestions();
+    }
+
+    private void DrawRoundQuestions()
+    {
         var prefix = config.Settings.TriggerPrefix;
 
-        DrawFaqSection(
-            "##faq_start",
+        DrawQuestion(
+            "start",
             "How do I start a round?",
             $"Open Round and press Start Round, or type {prefix}tod in a channel the plugin is watching. " +
-            "Only you can start one while host only is ticked under Settings -> Game. " +
-            "You can also start a round from anywhere by typing /todstart or /todstop.");
+            "Only you can start one unless Allow anyone to start a round is ticked under Settings, Game. " +
+            "You can also start or stop a round from anywhere by typing /todstart or /todstop.");
 
-        DrawFaqSection(
-            "##faq_ignored",
+        DrawQuestion(
+            "ignored",
             "Why are rolls being ignored?",
             "Rolls only count while entry is open, and only the first roll from each player is kept. " +
-            "If Require a join is on, anyone who has not typed " + prefix + "join is skipped. " +
+            $"If joining is required, anyone who has not typed {prefix}join is skipped. " +
             "Check that /random and /dice are ticked under Settings, Game.");
 
-        DrawFaqSection(
-            "##faq_overlap",
+        DrawQuestion(
+            "overlap",
             "A bingo is running at the same time and their rolls are landing in my round.",
-            $"Turn on Require a join under Settings, Game. Players then have to type {prefix}join before rolling, " +
-            "so anything from a game running alongside yours is left out.");
+            $"Tick Requires \"{prefix}join\" in chat before rolling under Settings, Game. Players then have to type " +
+            $"{prefix}join before rolling, so anything from a game running alongside yours is left out.");
+    }
 
-        DrawFaqSection(
-            "##faq_prompts",
+    private static void DrawSetupQuestions()
+    {
+        DrawQuestion(
+            "prompts",
             "How do I change the truths and dares?",
             "Open Prompts. You can add your own, edit or hide any of the ones the plugin ships with, " +
             "and switch between the tame and spicy pools. Hiding a shipped prompt never touches the ones you wrote, " +
             "and Restore Hidden brings them all back.");
 
-        DrawFaqSection(
-            "##faq_channels",
+        DrawQuestion(
+            "channels",
             "Can each message go to a different channel?",
             "Yes. Settings, Chat Channels sets a channel per message type, so rules can shout while results yell. " +
             "The same page picks which channels chat triggers are read from.");
 
-        DrawFaqSection(
-            "##faq_test",
+        DrawQuestion(
+            "test",
             "How do I test without spamming the room?",
             "Set every channel to Echo under Settings, Chat Channels so nothing leaves your own log, " +
-            "then start a round and roll /random yourself. A round with one roller resolves normally.");
+            "then start a round and roll /random yourself. A round with one roller resolves normally " +
+            "once Minimum players is set to 1 under Settings, Game.");
 
-        DrawFaqSection(
-            "##faq_venues",
+        DrawQuestion(
+            "venues",
             "I host at more than one venue with different rules.",
             "The Profiles page saves everything, including your prompt list, under a name you choose. " +
             "Load a profile before you start and the whole setup switches over. Profiles copy as plain text, " +
             "so you can paste one to another character or send it to a co-host.");
+    }
 
-        DrawFaqSection(
-            "##faq_bug",
+    private static void DrawHelpQuestions()
+    {
+        DrawQuestion(
+            "bug",
             "How do I report a bug or ask for a feature?",
             "Post in #report_bugs with what you were doing when it went wrong, screenshots if you have them. " +
-            "Feature ideas go in #request_features. Both are in the Discord below.");
+            "Feature ideas go in #request_features. Both are in the Discord above.");
     }
 
-    private void DrawFaqSection(string idSuffix, string heading, string body)
+    private static void DrawQuestion(string id, string question, string answer)
     {
-        var p = config.PrimaryColour;
-        var s = config.SecondaryColour;
-
-        ImGui.PushStyleColor(ImGuiCol.Header, ThemeColours.FaqHeaderNormal(p));
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, ThemeColours.FaqHeaderHovered(p));
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive, ThemeColours.FaqHeaderActive(p));
-        ImGui.PushStyleColor(ImGuiCol.Text, ThemeColours.AccentText(s));
-
-        var open = ImGui.CollapsingHeader($"{heading}{idSuffix}");
-        ImGui.PopStyleColor(4);
-
-        if (open)
-            ImGui.TextWrapped(body);
-
-        ImGuiHelpers.ScaledDummy(6f);
+        using var entry = UiDisclosure.Begin(id, question);
+        if (entry.Success)
+            UiText.Draw(answer, Tone.Secondary, TextSize.Small);
     }
 
-    private static void DrawLinks()
+    private static void DrawCredits()
     {
-        ImGuiHelpers.ScaledDummy(4f);
-        ImGui.Separator();
-        ImGuiHelpers.ScaledDummy(8f);
+        using var card = UiCard.Begin("credits", CardStyle.Panel, "Built on the work of");
+        if (!card.Success)
+            return;
 
-        DrawLinkRow("##openDiscord", DiscordJoinLine, DiscordUrl);
-        DrawLinkRow("##openWebsite", WebsiteVisitLine, WebsiteUrl);
+        using (UiList.Begin())
+        {
+            DrawCredit("openToD", "OpenToD by Kirin and Nilah", OpenToDUrl);
+            DrawCredit("kirin", "kirin-xiv on GitHub", KirinUrl);
+            DrawCredit("nilah", "nilah-xiv on GitHub", NilahUrl);
+        }
+
+        UiText.Draw(
+            "The round logic here is derived from OpenToD, released under the MIT licence and left " +
+            "open for others to build on. Thanks to Kirin and Nilah for that.",
+            Tone.Muted);
     }
 
-    private static void DrawLinkRow(string id, string label, string url)
+    private static void DrawCredit(string id, string label, string url)
     {
-        var style = ImGui.GetStyle();
-        var buttonWidth = ImGui.GetFrameHeight();
-        var rowWidth = ImGui.CalcTextSize(label).X + style.ItemSpacing.X + buttonWidth;
-        LogoBanner.CentreForWidth(rowWidth);
-
-        ImGui.BeginGroup();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(label);
-        ImGui.SameLine();
-
-        if (ImGuiComponents.IconButton(id, FontAwesomeIcon.Globe))
+        using var row = UiRow.Begin(id);
+        if (row.Action("open", FontAwesomeIcon.Globe, LinkTooltip(url)))
             OpenBrowser.TryOpen(url);
 
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip($"Open in browser:\n{url}");
-
-        ImGui.EndGroup();
+        row.FittedText(label, Tone.Secondary);
     }
+
+    private static string LinkTooltip(string url) => $"Open in browser:\n{url}";
 }
