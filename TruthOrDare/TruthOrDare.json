@@ -19,6 +19,6 @@
     "prompts"
   ],
   "DalamudApiLevel": 15,
-  "Changelog": "- Introducing Truth or Dare v2.0! Complete UI overhaul. Big thank you to Aestus for the new UI designs!",
+  "Changelog": "- Fixed players being picked twice in a row.\n- Fixed Skip Player and Forget Last Round.",
   "IconUrl": "https://raw.githubusercontent.com/OOFGamesss/OOFGamesPlugins/main/images/truthordare.png"
 }

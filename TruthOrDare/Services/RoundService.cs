@@ -74,7 +74,6 @@ public sealed class RoundService : IDisposable
             return;
         }
 
-        CarryForwardLastWinners();
         playerInfo.RememberLocalPlayer();
 
         state.Reset();
@@ -187,8 +186,9 @@ public sealed class RoundService : IDisposable
             _ => "[ToD] No round is running.",
         });
 
-        if (config.LastWinner.Length > 0)
-            chatGui.Print($"[ToD] Previously picked: {config.LastWinner}");
+        var previouslyPicked = PreviouslyPickedNames();
+        if (previouslyPicked.Length > 0)
+            chatGui.Print($"[ToD] Previously picked: {previouslyPicked}");
     }
 
     public void RecordRoll(string rawName, int value, int max)
@@ -255,11 +255,10 @@ public sealed class RoundService : IDisposable
             return;
         }
 
-        if (!config.LastWinners.Contains(playerToPass))
-            config.LastWinners.Add(playerToPass);
+        if (!result.PreviouslyPicked.Contains(playerToPass, StringComparer.OrdinalIgnoreCase))
+            result.PreviouslyPicked.Add(playerToPass);
 
-        config.LastWinner = playerToPass;
-        config.Save();
+        RememberPicks(result);
 
         state.MarkChanged();
 
@@ -267,7 +266,7 @@ public sealed class RoundService : IDisposable
         log.Debug($"Passed pick from {playerToPass} to {replacement}");
     }
 
-    public bool CanPass() => WinnerResolver.CanPass(state, state.Result);
+    public bool CanPass() => resolver.CanPass(state, state.Result);
 
     public string DrawPrompt(PromptKind kind)
     {
@@ -377,7 +376,7 @@ public sealed class RoundService : IDisposable
         announcements.PostResults(result);
 
         config.Statistics.IncrementRounds();
-        config.Save();
+        RememberPicks(result);
 
         log.Debug($"Round resolved. Picked: {string.Join(", ", result.Winners)}");
     }
@@ -452,14 +451,23 @@ public sealed class RoundService : IDisposable
         DrawPrompt(kind);
     }
 
-    private void CarryForwardLastWinners()
+    private void RememberPicks(RoundResult result)
     {
-        if (state.Result is not { Winners.Count: > 0 } result)
-            return;
+        if (result.Winners.Count > 0)
+        {
+            config.LastWinners = new List<string>(result.Winners);
+            config.LastWinner = result.Winners[0];
+        }
 
-        config.LastWinners = new List<string>(result.Winners);
-        config.LastWinner = result.Winners[0];
         config.Save();
+    }
+
+    public string PreviouslyPickedNames()
+    {
+        if (config.LastWinners.Count > 0)
+            return string.Join(", ", config.LastWinners);
+
+        return config.LastWinner;
     }
 
     private string ResolveRoller(string rawName)

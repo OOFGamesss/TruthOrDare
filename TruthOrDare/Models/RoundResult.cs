@@ -25,6 +25,8 @@ public class RoundResult
 
     public string PassedTo { get; set; } = "";
 
+    public List<string> PreviouslyPicked { get; set; } = new();
+
     public string Asker => Winners.Count > 0 ? Winners[0] : "";
     public string Answerer => Winners.Count > 1 ? Winners[1] : "";
 

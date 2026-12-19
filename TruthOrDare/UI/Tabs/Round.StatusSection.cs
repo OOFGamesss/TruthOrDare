@@ -41,19 +41,27 @@ public sealed partial class RoundTab
     {
         UiText.Draw("PREVIOUSLY PICKED", Tone.Muted, TextSize.Micro);
 
-        if (config.LastWinner.Length == 0)
+        var previouslyPicked = rounds.PreviouslyPickedNames();
+        if (previouslyPicked.Length == 0)
         {
             UiText.Draw("Nobody yet", Tone.Primary, TextSize.Heading);
             UiText.Draw("Anyone can be picked next", Tone.Muted, TextSize.Small);
             return;
         }
 
-        var note = config.Settings.PreventRepeatWinners
-            ? "Excluded from the next round"
-            : "Can be picked again next round";
+        UiText.Draw(previouslyPicked, Tone.Primary, TextSize.Heading);
+        UiText.Draw(PreviousPickNote(), Tone.Muted, TextSize.Small);
+    }
 
-        UiText.Draw(config.LastWinner, Tone.Primary, TextSize.Heading);
-        UiText.Draw(note, Tone.Muted, TextSize.Small);
+    private string PreviousPickNote()
+    {
+        if (!config.Settings.PreventRepeatWinners)
+            return "Can be picked again next round";
+
+        if (State.IsActive)
+            return "Excluded from this round";
+
+        return "Excluded from the next round";
     }
 
     private string PhaseBadge() => State.Phase switch

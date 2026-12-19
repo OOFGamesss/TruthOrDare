@@ -4,6 +4,7 @@ using System.Linq;
 using TruthOrDare.Config;
 using TruthOrDare.Models;
 using TruthOrDare.State;
+using TruthOrDare.Utility;
 
 namespace TruthOrDare.Services;
 
@@ -25,6 +26,7 @@ public sealed class WinnerResolver
             StripList = BuildStripList(state, settings),
             BonusHits = BuildBonusHits(state, settings),
             AutoSkipped = BuildAutoSkipped(state, settings),
+            PreviouslyPicked = new List<string>(config.LastWinners),
         };
 
         if (FindJackpotWinner(state, settings) is { Length: > 0 } jackpotWinner)
@@ -43,14 +45,22 @@ public sealed class WinnerResolver
         if (result.IsJackpot || !result.Winners.Contains(playerToPass))
             return "";
 
+        var autoSkipPlayers = config.Settings.AutoSkipPlayers;
+        var ordered = PassOrder(state, result, playerToPass);
+
         var exclusions = new List<string>(result.Winners);
-        exclusions.AddRange(config.LastWinners);
+        exclusions.AddRange(result.PreviouslyPicked);
+        exclusions.AddRange(autoSkipPlayers);
 
-        var replacement = TakeEligible(state.SortedDescending(), exclusions, 1).FirstOrDefault()
-                          ?? TakeEligible(state.SortedDescending(), result.Winners, 1).FirstOrDefault()
-                          ?? "";
+        var replacement = TakeEligible(ordered, exclusions, 1).FirstOrDefault();
+        if (string.IsNullOrEmpty(replacement))
+        {
+            var fallbackExclusions = new List<string>(result.Winners);
+            fallbackExclusions.AddRange(autoSkipPlayers);
+            replacement = TakeEligible(ordered, fallbackExclusions, 1).FirstOrDefault();
+        }
 
-        if (replacement.Length == 0)
+        if (string.IsNullOrEmpty(replacement))
             return "";
 
         result.Winners[result.Winners.IndexOf(playerToPass)] = replacement;
@@ -59,10 +69,43 @@ public sealed class WinnerResolver
         return replacement;
     }
 
-    public static bool CanPass(RoundState state, RoundResult? result) =>
-        result is { IsJackpot: false } &&
-        result.Winners.Count > 0 &&
-        state.Rolls.Keys.Any(player => !result.Winners.Contains(player, StringComparer.OrdinalIgnoreCase));
+    public bool CanPass(RoundState state, RoundResult? result)
+    {
+        if (result is not { IsJackpot: false })
+            return false;
+
+        if (result.Winners.Count == 0)
+            return false;
+
+        var autoSkipPlayers = config.Settings.AutoSkipPlayers;
+
+        foreach (var player in state.Rolls.Keys)
+        {
+            var isPicked = result.Winners.Contains(player, StringComparer.OrdinalIgnoreCase);
+            var isAutoSkipped = autoSkipPlayers.Contains(player, StringComparer.OrdinalIgnoreCase);
+
+            if (!isPicked && !isAutoSkipped)
+                return true;
+        }
+
+        return false;
+    }
+
+    private List<KeyValuePair<string, int>> PassOrder(RoundState state, RoundResult result, string playerToPass)
+    {
+        var mode = config.Settings.WinnerMode;
+
+        if (mode == WinnerSelectionMode.BottomLowest)
+            return state.SortedAscending();
+
+        var isPairMode = WinnerModes.PicksPair(mode);
+        var isAnswerer = result.Answerer == playerToPass;
+
+        if (isPairMode && isAnswerer)
+            return state.SortedAscending();
+
+        return state.SortedDescending();
+    }
 
     private List<string> SelectWinners(RoundState state, GameSettings settings)
     {
@@ -91,11 +134,26 @@ public sealed class WinnerResolver
 
         picks.Add(highest);
 
-        var lowest = TakeEligible(state.SortedAscending(), new List<string> { highest }, 1).FirstOrDefault();
+        var lowest = SelectLowest(state, exclusions, highest);
         if (!string.IsNullOrEmpty(lowest))
             picks.Add(lowest);
 
         return picks;
+    }
+
+    private static string SelectLowest(RoundState state, List<string> exclusions, string highest)
+    {
+        var ascending = state.SortedAscending();
+
+        var lowestExclusions = new List<string>(exclusions);
+        lowestExclusions.Add(highest);
+
+        var lowest = TakeEligible(ascending, lowestExclusions, 1).FirstOrDefault();
+        if (!string.IsNullOrEmpty(lowest))
+            return lowest;
+
+        var highestOnly = new List<string> { highest };
+        return TakeEligible(ascending, highestOnly, 1).FirstOrDefault() ?? "";
     }
 
     private static List<string> SelectMiddle(RoundState state, List<string> exclusions, int wanted)
