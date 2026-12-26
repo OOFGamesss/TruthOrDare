@@ -25,6 +25,7 @@ public sealed class TruthOrDare : IDalamudPlugin
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
+    [PluginService] internal static ITargetManager TargetManager { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
@@ -64,6 +65,7 @@ public sealed class TruthOrDare : IDalamudPlugin
         var resolver = new WinnerResolver(configuration);
         var prompts = new PromptService(configuration);
         var playerInfo = new PlayerInfoService(ObjectTable, configuration);
+        var targeter = new PlayerTargeter(TargetManager, playerInfo, ChatGui);
 
         roundPersistence = new RoundPersistence(
             configuration, state, prompts, messageQueue, Framework, Log);
@@ -77,7 +79,7 @@ public sealed class TruthOrDare : IDalamudPlugin
         chatListener = new ChatListener(ChatGui, configuration, roundService, Log);
 
         mainWindow = new MainWindow(
-            new RoundTab(configuration, roundService, announcements),
+            new RoundTab(configuration, roundService, announcements, targeter),
             new PromptsTab(configuration, prompts),
             new SettingsTab(configuration, profileStore),
             new SupportTab(imageService, configuration),

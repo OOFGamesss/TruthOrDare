@@ -30,6 +30,14 @@ public class RoundResult
     public string Asker => Winners.Count > 0 ? Winners[0] : "";
     public string Answerer => Winners.Count > 1 ? Winners[1] : "";
 
+    public bool IsAsker(string player)
+    {
+        if (Winners.Count < 2)
+            return false;
+
+        return Asker.Equals(player, StringComparison.OrdinalIgnoreCase);
+    }
+
     public int RollFor(string player) => Rolls.TryGetValue(player, out var roll) ? roll : 0;
 
     public void NormaliseLookups()

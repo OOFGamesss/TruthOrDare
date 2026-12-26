@@ -19,6 +19,6 @@
     "prompts"
   ],
   "DalamudApiLevel": 15,
-  "Changelog": "- Fixed players being picked twice in a row.\n- Fixed Skip Player and Forget Last Round.",
+  "Changelog": "- You can now select a player within the roll list, making it easier to trade or send a tell.\n- There is now a bell button which sends a tell depending on if the player has to choose truth or dare, or if they need to pick the truth or dare. Fully customisable in the settings.",
   "IconUrl": "https://raw.githubusercontent.com/OOFGamesss/OOFGamesPlugins/main/images/truthordare.png"
 }

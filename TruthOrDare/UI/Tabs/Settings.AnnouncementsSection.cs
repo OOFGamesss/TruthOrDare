@@ -20,6 +20,7 @@ public sealed partial class SettingsTab
         DrawCountdownTemplates();
         DrawResultTemplates();
         DrawPromptTemplates();
+        DrawReminderTemplates();
         DrawResetTemplates();
     }
 
@@ -99,6 +100,20 @@ public sealed partial class SettingsTab
         var t = Settings.Announcements;
         DrawTemplate("Truth", t.TruthPrompt, value => t.TruthPrompt = value);
         DrawTemplate("Dare", t.DarePrompt, value => t.DarePrompt = value);
+    }
+
+    private void DrawReminderTemplates()
+    {
+        const string subtitle = "Sent as a /tell when you click the bell beside a picked player on the Round page.";
+        using var card = UiCard.Begin("reminders", CardStyle.Panel, "Reminders", subtitle);
+        if (!card.Success)
+            return;
+
+        var t = Settings.Announcements;
+        DrawTemplate("Pick truth or dare", t.AnswererReminder, value => t.AnswererReminder = value,
+            "For the player who answers. The plugin adds /tell and their name and world in front.");
+        DrawTemplate("Set the truth or dare", t.AskerReminder, value => t.AskerReminder = value,
+            "For the player who asks. The plugin adds /tell and their name and world in front.");
     }
 
     private void DrawResetTemplates()

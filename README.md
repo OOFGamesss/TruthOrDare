@@ -13,6 +13,7 @@ Run Truth or Dare rounds at your venue without tracking rolls by hand.
 - **Break ties by arrival order**, so whoever rolled the number first keeps it.
 - **Pick who asks and who answers** with six resolution modes: Highest asks lowest (the default), Highest roller, Lowest roller, Highest and lowest, Middle roller, and Random player.
 - **Gate entry behind `!join`** so rolls from an overlapping bingo or deathroll never land in your round.
+- **Target and nudge players from the roll list**, with a click to target anyone who rolled and a bell that sends a `/tell` to whoever has to answer or ask.
 - **Draw from editable truth and dare lists** in two ratings, tame and spicy, with the last 15 prompts held back so the same line does not keep coming up.
 - **Keep the picks fresh** with no-repeat winners, pass-to-next for anyone who would rather sit one out, and an auto-skip list for regulars who never want to be chosen.
 - **Reward exact rolls** with a jackpot number, 666 by default, that overrides the normal result, plus bonus prizes on chosen numbers announced without affecting the round.
@@ -64,6 +65,10 @@ Start, watch, and resolve a round. Shows the live entry countdown, the roll list
 
 ![Round Tab](Images/Screenshots/round.png)
 
+Click a player in the roll list to target them in the game. Your current target stays tinted. Once the round has a result, each picked player gets a bell that sends them a `/tell` with a reminder that it is their turn.
+
+![Round Result](Images/Screenshots/round-result.png)
+
 ### Prompts
 
 Edit the truth and dare lists. Covers the prompts that ship with the plugin and your own additions, filtered by kind and by rating. Shipped prompts can be hidden rather than deleted, so your choices survive future updates to the list.
@@ -94,7 +99,7 @@ Choose where each kind of message is posted, from rules and countdowns through t
 
 #### Announcements
 
-Every line the plugin says, as an editable template, with a placeholder reference for each one.
+Every line the plugin says, as an editable template, with a placeholder reference for each one. The two bell reminders are here too, one for the player who answers and one for the player who asks.
 
 ![Announcement Settings](Images/Screenshots/announcements-settings.png)
 

@@ -33,5 +33,6 @@ public class RoundSnapshot
 public class RecordedRoll
 {
     public string Player { get; set; } = "";
+    public string World { get; set; } = "";
     public int Value { get; set; }
 }

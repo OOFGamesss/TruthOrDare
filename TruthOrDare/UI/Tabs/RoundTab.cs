@@ -1,4 +1,5 @@
 using PluginUI.Layout;
+using TruthOrDare.Actions;
 using TruthOrDare.Config;
 using TruthOrDare.Services;
 using TruthOrDare.State;
@@ -12,12 +13,14 @@ public sealed partial class RoundTab
     private readonly Configuration config;
     private readonly RoundService rounds;
     private readonly AnnouncementService announcements;
+    private readonly PlayerTargeter targeter;
 
-    public RoundTab(Configuration config, RoundService rounds, AnnouncementService announcements)
+    public RoundTab(Configuration config, RoundService rounds, AnnouncementService announcements, PlayerTargeter targeter)
     {
         this.config = config;
         this.rounds = rounds;
         this.announcements = announcements;
+        this.targeter = targeter;
     }
 
     private RoundState State => rounds.State;

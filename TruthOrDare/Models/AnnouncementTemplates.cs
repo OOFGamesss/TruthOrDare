@@ -42,6 +42,9 @@ public class AnnouncementTemplates
     public string TruthPrompt { get; set; } = "Truth for {ANSWERER}: {PROMPT}";
     public string DarePrompt { get; set; } = "Dare for {ANSWERER}: {PROMPT}";
 
+    public string AnswererReminder { get; set; } = "You're up! Truth or dare?";
+    public string AskerReminder { get; set; } = "Your turn to set it! Ask {ANSWERER} for truth or dare, then give them one.";
+
     public static readonly IReadOnlyList<(string Token, string Description)> PlaceholderDescriptions = new List<(string, string)>
     {
         ("{ROLL_INSTRUCTIONS}", "How to enter, built from the roll detection settings"),

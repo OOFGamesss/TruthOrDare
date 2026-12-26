@@ -4,13 +4,14 @@ using System.Linq;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
+using TruthOrDare.Models;
 using TruthOrDare.Utility;
 
 namespace TruthOrDare.Events;
 
 /// <summary>Parses chat messages for rolls</summary>
 
-public readonly record struct ParsedRoll(string PlayerName, int Value, int Max);
+public readonly record struct ParsedRoll(PlayerIdentity Player, int Value, int Max);
 
 public static class RollParser
 {
@@ -41,7 +42,7 @@ public static class RollParser
         var value = numbers.Count == 1 ? numbers[0] : Math.Min(numbers[0], numbers[1]);
         var max = numbers.Count == 1 ? 0 : Math.Max(numbers[0], numbers[1]);
 
-        return new ParsedRoll(ResolveName(message, sender), value, max);
+        return new ParsedRoll(ResolvePlayer(message, sender), value, max);
     }
 
     private static ParsedRoll? ParseDice(SeString message, SeString? sender)
@@ -58,7 +59,7 @@ public static class RollParser
         if (value <= 0)
             return null;
 
-        return new ParsedRoll(ResolveName(message, sender), value, DiceMax(message, lastText, numbers));
+        return new ParsedRoll(ResolvePlayer(message, sender), value, DiceMax(message, lastText, numbers));
     }
 
     private static int DiceMax(SeString message, TextPayload lastText, List<int> numbers)
@@ -93,10 +94,10 @@ public static class RollParser
         return last;
     }
 
-    private static string ResolveName(SeString message, SeString? sender) =>
-        PlayerNameNormaliser.FromLink(message)
-            ?? PlayerNameNormaliser.FromLink(sender)
-            ?? PlayerNameNormaliser.SelfReference;
+    private static PlayerIdentity ResolvePlayer(SeString message, SeString? sender) =>
+        PlayerNameNormaliser.IdentityFromLink(message)
+            ?? PlayerNameNormaliser.IdentityFromLink(sender)
+            ?? new PlayerIdentity(PlayerNameNormaliser.SelfReference, "");
 
     private static List<int> ExtractIntegers(SeString message, int wanted)
     {

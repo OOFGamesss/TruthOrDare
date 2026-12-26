@@ -80,7 +80,7 @@ public sealed class ChatListener : IDisposable
         if (roll is not { } parsed)
             return false;
 
-        rounds.RecordRoll(parsed.PlayerName, parsed.Value, parsed.Max);
+        rounds.RecordRoll(parsed.Player, parsed.Value, parsed.Max);
         return true;
     }
 

@@ -191,9 +191,9 @@ public sealed class RoundService : IDisposable
             chatGui.Print($"[ToD] Previously picked: {previouslyPicked}");
     }
 
-    public void RecordRoll(string rawName, int value, int max)
+    public void RecordRoll(PlayerIdentity roller, int value, int max)
     {
-        var player = ResolveRoller(rawName);
+        var player = ResolveRoller(roller.Name);
         if (player.Length == 0)
             return;
 
@@ -208,7 +208,8 @@ public sealed class RoundService : IDisposable
             return;
         }
 
-        if (state.TryRecordRoll(player, value))
+        var identity = playerInfo.WithKnownWorld(new PlayerIdentity(player, roller.World));
+        if (state.TryRecordRoll(player, value, identity.World))
             log.Debug($"Recorded roll: {player} = {value}");
     }
 
@@ -267,6 +268,42 @@ public sealed class RoundService : IDisposable
     }
 
     public bool CanPass() => resolver.CanPass(state, state.Result);
+
+    public bool CanRemind(string player)
+    {
+        if (state.Phase != RoundPhase.Resolved)
+            return false;
+
+        if (state.Result is not { IsJackpot: false } result)
+            return false;
+
+        if (!result.Winners.Contains(player, StringComparer.OrdinalIgnoreCase))
+            return false;
+
+        return !playerInfo.IsLocalPlayer(player);
+    }
+
+    public void Remind(string player)
+    {
+        if (!CanRemind(player) || state.Result is not { } result)
+            return;
+
+        if (queue.Paused)
+        {
+            chatGui.PrintError("[ToD] Announcements are on hold. Resolve or discard the recovered round first.");
+            return;
+        }
+
+        var identity = playerInfo.WithKnownWorld(state.IdentityOf(player));
+        if (identity.World.Length == 0)
+        {
+            chatGui.PrintError($"[ToD] Cannot send a /tell to {player}, because their world is not known.");
+            return;
+        }
+
+        if (!announcements.SendReminder(identity, result))
+            chatGui.PrintError("[ToD] This reminder has no text. Add some under Settings, Announcements.");
+    }
 
     public string DrawPrompt(PromptKind kind)
     {

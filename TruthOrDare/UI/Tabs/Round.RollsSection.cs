@@ -50,8 +50,9 @@ public sealed partial class RoundTab
             return;
         }
 
+        var target = targeter.CurrentTarget();
         foreach (var roll in State.SortedDescending())
-            DrawRoll(roll.Key, roll.Value);
+            DrawRoll(roll.Key, roll.Value, target);
     }
 
     private void DrawNoRolls()
@@ -63,8 +64,10 @@ public sealed partial class RoundTab
         UiEmptyState.Draw(FontAwesomeIcon.DiceFive, "No rolls yet", text);
     }
 
-    private void DrawRoll(string player, int roll)
+    private void DrawRoll(string player, int roll, PlayerIdentity? target)
     {
+        var identity = State.IdentityOf(player);
+        var isTargeted = target is { } current && current.IsSamePlayer(identity);
         var isPicked = IsPicked(player);
         var isSkipped = IsSkipped(player);
         var hasBonus = HasBonus(player, roll);
@@ -75,13 +78,37 @@ public sealed partial class RoundTab
         if (isPicked)
             nameTone = Tone.Error;
 
-        using var row = UiRow.Begin(player);
+        using var row = UiRow.BeginButton(player, isTargeted);
+        if (row.IsClicked)
+            targeter.Target(identity);
+
         if (isPicked)
             row.Dot(Tone.Error, "Picked");
 
+        DrawBell(row, player);
         row.Icon(hasBonus ? FontAwesomeIcon.Star : FontAwesomeIcon.None, Tone.Highlight, hasBonus ? "Bonus" : "");
         row.Value($"{roll}", hasBonus ? Tone.Highlight : Tone.Secondary);
-        row.FittedText(player, nameTone, isSkipped ? "Skipped" : "");
+        row.FittedText(player, nameTone, RollTooltip(player, isSkipped));
+    }
+
+    private void DrawBell(in UiRow.Scope row, string player)
+    {
+        if (State.Result is not { IsJackpot: false } result)
+            return;
+
+        var icon = rounds.CanRemind(player) ? FontAwesomeIcon.Bell : FontAwesomeIcon.None;
+        var tooltip = result.IsAsker(player)
+            ? "Sends them a /tell to set the truth or dare."
+            : "Sends them a /tell to pick truth or dare.";
+
+        if (row.Action("remind", icon, tooltip))
+            rounds.Remind(player);
+    }
+
+    private static string RollTooltip(string player, bool isSkipped)
+    {
+        var action = $"Click to target {player}.";
+        return isSkipped ? $"Skipped. {action}" : action;
     }
 
     private bool IsPicked(string player)

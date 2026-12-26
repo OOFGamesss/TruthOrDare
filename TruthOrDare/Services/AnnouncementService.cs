@@ -128,6 +128,21 @@ public sealed class AnnouncementService
         });
     }
 
+    public bool SendReminder(PlayerIdentity player, RoundResult result)
+    {
+        var template = result.IsAsker(player.Name) ? Templates.AskerReminder : Templates.AnswererReminder;
+        var body = Substitute(template, ContextFor(result));
+        if (string.IsNullOrWhiteSpace(body))
+            return false;
+
+        var message = $"/tell {player.Name}@{player.World} {body}";
+        var isAlreadyWaiting = queue.Pending.Contains(message);
+        if (!isAlreadyWaiting)
+            queue.Enqueue(message);
+
+        return true;
+    }
+
     public string BuildResultsText(RoundResult result)
     {
         var template = result.IsJackpot

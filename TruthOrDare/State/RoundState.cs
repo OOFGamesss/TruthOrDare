@@ -11,6 +11,7 @@ public sealed class RoundState
 {
     private readonly Dictionary<string, int> rolls = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> rollOrder = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> worlds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> joined = new(StringComparer.OrdinalIgnoreCase);
 
     private int rollCounter;
@@ -79,13 +80,14 @@ public sealed class RoundState
     public double SecondsRemaining =>
         EntryClosesAt is { } closes ? Math.Max(0d, (closes - DateTime.Now).TotalSeconds) : 0d;
 
-    public bool TryRecordRoll(string player, int value)
+    public bool TryRecordRoll(string player, int value, string world)
     {
         if (string.IsNullOrWhiteSpace(player) || rolls.ContainsKey(player))
             return false;
 
         rolls[player] = value;
         rollOrder[player] = rollCounter++;
+        worlds[player] = world;
         Revision++;
         return true;
     }
@@ -105,6 +107,12 @@ public sealed class RoundState
 
     public int OrderOf(string player) =>
         rollOrder.TryGetValue(player, out var order) ? order : int.MaxValue;
+
+    public PlayerIdentity IdentityOf(string player)
+    {
+        var world = worlds.TryGetValue(player, out var known) ? known : "";
+        return new PlayerIdentity(player, world);
+    }
 
     public List<KeyValuePair<string, int>> SortedDescending() =>
         rolls.OrderByDescending(r => r.Value).ThenBy(r => OrderOf(r.Key)).ToList();
@@ -129,7 +137,7 @@ public sealed class RoundState
         Reset();
 
         foreach (var roll in snapshot.Rolls)
-            TryRecordRoll(roll.Player, roll.Value);
+            TryRecordRoll(roll.Player, roll.Value, roll.World);
 
         foreach (var player in snapshot.Joined)
             TryJoin(player);
@@ -150,6 +158,7 @@ public sealed class RoundState
     {
         rolls.Clear();
         rollOrder.Clear();
+        worlds.Clear();
         joined.Clear();
         rollCounter = 0;
 
@@ -166,7 +175,7 @@ public sealed class RoundState
 
     private List<RecordedRoll> RollsByArrival() =>
         rolls.OrderBy(r => OrderOf(r.Key))
-            .Select(r => new RecordedRoll { Player = r.Key, Value = r.Value })
+            .Select(r => new RecordedRoll { Player = r.Key, World = IdentityOf(r.Key).World, Value = r.Value })
             .ToList();
 
     private void Set<T>(ref T field, T value)

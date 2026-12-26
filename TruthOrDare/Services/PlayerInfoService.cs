@@ -1,6 +1,8 @@
 using System;
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Services;
 using TruthOrDare.Config;
+using TruthOrDare.Models;
 using TruthOrDare.Utility;
 
 namespace TruthOrDare.Services;
@@ -43,4 +45,30 @@ public sealed class PlayerInfoService
         return local.Length > 0 &&
                PlayerNameNormaliser.Normalise(senderName).Equals(local, StringComparison.OrdinalIgnoreCase);
     }
+
+    public IPlayerCharacter? FindNearby(PlayerIdentity player)
+    {
+        foreach (var gameObject in objectTable)
+        {
+            if (gameObject is not IPlayerCharacter character)
+                continue;
+
+            if (IdentityOf(character).IsSamePlayer(player))
+                return character;
+        }
+
+        return null;
+    }
+
+    public PlayerIdentity WithKnownWorld(PlayerIdentity player)
+    {
+        if (player.World.Length > 0)
+            return player;
+
+        var character = FindNearby(player);
+        return character == null ? player : IdentityOf(character);
+    }
+
+    public static PlayerIdentity IdentityOf(IPlayerCharacter character) =>
+        new(character.Name.TextValue, WorldNames.NameOf(character.HomeWorld));
 }

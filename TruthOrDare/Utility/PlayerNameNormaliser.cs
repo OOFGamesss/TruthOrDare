@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
+using TruthOrDare.Models;
 
 namespace TruthOrDare.Utility;
 
@@ -12,10 +13,15 @@ public static class PlayerNameNormaliser
 {
     public const string SelfReference = "You";
 
-    public static string? FromLink(SeString? source)
+    public static string? FromLink(SeString? source) => IdentityFromLink(source)?.Name;
+
+    public static PlayerIdentity? IdentityFromLink(SeString? source)
     {
-        var name = source?.Payloads.OfType<PlayerPayload>().FirstOrDefault()?.PlayerName;
-        return string.IsNullOrWhiteSpace(name) ? null : Normalise(name);
+        var link = source?.Payloads.OfType<PlayerPayload>().FirstOrDefault();
+        if (link == null || string.IsNullOrWhiteSpace(link.PlayerName))
+            return null;
+
+        return new PlayerIdentity(Normalise(link.PlayerName), WorldNames.NameOf(link.World));
     }
 
     public static string Normalise(string name)
