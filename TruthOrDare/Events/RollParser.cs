@@ -76,7 +76,7 @@ public static class RollParser
                 continue;
 
             var range = ExtractIntegers(payload.Text ?? "");
-            if (range.Count >= 2)
+            if (range.Count >= 1)
                 return range[^1];
         }
 
